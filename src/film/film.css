@@ -1,0 +1,794 @@
+/*
+ * The stage. Without JavaScript everything below the first block is a normal
+ * page of stacked scenes. A one-line script in the layout sets data-film on
+ * <html> before the first paint, and the stage takes over the screen.
+ */
+
+@property --edge {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.film {
+  --gutter: clamp(20px, 4.4vw, 72px);
+  --logo-big: clamp(216px, min(27vw, 44vh), 420px);
+  --logo-ratio: 0.36;
+  --top: clamp(20px, 3.6vh, 38px);
+  --away: 0;
+  position: relative;
+  outline: none;
+}
+
+.film-picture,
+.film-stills {
+  display: none;
+}
+
+/* ---------- Words ---------- */
+
+.film [data-scene] {
+  padding: 12vh var(--gutter);
+}
+
+.film h1,
+.film h2 {
+  font-size: clamp(2.2rem, min(6vw, 10.6vh), 6.2rem);
+  font-weight: var(--weight);
+  font-stretch: calc(var(--width) * 1%);
+  line-height: 0.98;
+  letter-spacing: -0.018em;
+  white-space: pre-line;
+}
+
+.film-words > p {
+  max-width: 36ch;
+  margin-top: clamp(14px, 2.2vh, 26px);
+  color: var(--gray-1);
+  font-size: clamp(1.0625rem, 1.32vw, 1.3rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* Phone, hours and address can be selected and copied. */
+.film-words a,
+.visit {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.film-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 30px;
+  margin-top: clamp(20px, 3.4vh, 36px);
+}
+
+/* Solid button, cut like the end of the logo's E. */
+.cta {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 0 46px 0 24px;
+  color: var(--black);
+  font-size: 1.0625rem;
+  font-weight: 720;
+  font-stretch: 112%;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--white);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 54px * var(--cut)) 100%, 0 100%);
+  transition: background-color 0.16s;
+}
+
+.cta:hover::before {
+  background: var(--gray-1);
+}
+
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 560;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.34em;
+  text-decoration-color: var(--gray-2);
+}
+
+.quiet:hover {
+  text-decoration-color: var(--white);
+}
+
+.visit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 26px clamp(36px, 4.4vw, 72px);
+  margin-top: clamp(18px, 3.4vh, 36px);
+}
+
+.visit .cta {
+  margin-top: 16px;
+}
+
+.hours {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 10px 26px;
+  font-size: clamp(1.0625rem, 1.32vw, 1.3rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.visit address {
+  font-size: clamp(1.0625rem, 1.32vw, 1.3rem);
+  line-height: 1.4;
+}
+
+.hours dt {
+  color: var(--gray-1);
+}
+
+.hours dd {
+  font-weight: 640;
+}
+
+.hours dd span {
+  display: block;
+}
+
+/* ---------- Header ---------- */
+
+.film-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  padding: var(--top) var(--gutter);
+}
+
+.film-logo {
+  display: block;
+  width: var(--logo-big);
+}
+
+.film-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.film-header nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.2vw, 34px);
+}
+
+.film-header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.film-header nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.4em;
+}
+
+/* ---------- Controls: the end of a barbell ---------- */
+
+.load {
+  display: none;
+}
+
+/* ---------- The film takes over ---------- */
+
+html[data-film] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html[data-film] .film {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html[data-film] .film-picture {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+
+html[data-film] .film[data-mode="live"] .film-picture {
+  visibility: visible;
+}
+
+html[data-film] .film-stills {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.film-stills picture {
+  opacity: 0;
+  transition: opacity 0.5s linear;
+}
+
+.film-stills picture[data-on] {
+  opacity: 1;
+}
+
+.film-stills img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Header over the picture; the logo travels from the title to the corner. */
+html[data-film] .film-header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  padding: calc(var(--top) + env(safe-area-inset-top)) calc(var(--gutter) + env(safe-area-inset-right)) 0 calc(var(--gutter) + env(safe-area-inset-left));
+}
+
+html[data-film] .film-logo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transform: translate(
+      calc((100vw - var(--logo-big)) / 2 * (1 - var(--away)) + var(--gutter) * var(--away)),
+      calc((30vh - var(--logo-big) * 0.21) * (1 - var(--away)) + (var(--top) + env(safe-area-inset-top)) * var(--away))
+    )
+    scale(calc(1 - (1 - var(--logo-ratio)) * var(--away)));
+}
+
+html[data-film] .film-scenes {
+  position: absolute;
+  inset: 0;
+}
+
+html[data-film] .film [data-scene] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  padding: 96px calc(var(--gutter) + env(safe-area-inset-right)) calc(148px + 5vh + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
+  visibility: hidden;
+  transition: visibility 0s 0.2s;
+}
+
+html[data-film] .film [data-place="right"] {
+  justify-content: end;
+}
+
+html[data-film] .film [data-place="right"] .film-words {
+  width: min(40vw, 640px);
+}
+
+html[data-film] .film [data-place="left"] .film-words {
+  max-width: min(56vw, 940px);
+}
+
+html[data-film] .film [data-place="center"] {
+  justify-items: center;
+  align-content: start;
+  padding-top: 62vh;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+html[data-film] .film [data-place="center"] h1 {
+  margin-inline: auto;
+}
+
+html[data-film] .film [data-place="center"] p {
+  max-width: 44ch;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+html[data-film] .film [data-place="center"] .film-actions {
+  justify-content: center;
+}
+
+/* Words too long for the screen, for example at 200% zoom, scroll before the film moves on. */
+html[data-film] .film [data-scene]:has([data-long]) {
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+}
+
+html[data-film] .film-words[data-long] {
+  overflow: auto;
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Words are uncovered by an edge at the logo's angle, once, and simply go when the camera leaves. */
+html[data-film] .film-words > * {
+  --edge: -20px;
+  clip-path: polygon(-12px -14px, var(--edge) -14px, calc(var(--edge) - 130px) calc(100% + 14px), -12px calc(100% + 14px));
+  opacity: 0;
+  transition:
+    opacity 0.18s linear,
+    --edge 0s 0.2s;
+}
+
+html[data-film] .film [data-scene][data-on] {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+html[data-film] [data-on] .film-words > * {
+  --edge: calc(100% + 150px);
+  opacity: 1;
+  transition:
+    opacity 0s,
+    --edge 0.95s cubic-bezier(0.25, 0.6, 0.2, 1);
+}
+
+html[data-film] [data-on] .film-words > :nth-child(2) {
+  transition-delay: 0s, 0.16s;
+}
+
+html[data-film] [data-on] .film-words > :nth-child(n + 3) {
+  transition-delay: 0s, 0.28s;
+}
+
+/* Until the script runs, links between scenes work through :target. */
+html[data-film] .film[data-mode="page"]:has(:target) [data-scene]:not(:target) {
+  visibility: hidden;
+}
+
+html[data-film] .film[data-mode="page"] [data-scene]:target,
+html[data-film] .film[data-mode="page"] [data-scene]:target .film-words > * {
+  --edge: calc(100% + 150px);
+  visibility: visible;
+  opacity: 1;
+}
+
+/* First scene: the bar is the rule between the logo and the line under it. */
+html[data-film] .film #inicio h1 {
+  max-width: 17ch;
+  font-size: clamp(1.75rem, min(3.5vw, 6.4vh), 3.6rem);
+  line-height: 1.06;
+  letter-spacing: -0.012em;
+}
+
+html[data-film] .film #empieza h2 {
+  font-size: clamp(2.5rem, min(6.4vw, 11vh), 6.6rem);
+}
+
+html[data-film] .film #empieza {
+  padding-top: 47vh;
+}
+
+html[data-film] .film #disciplina h2,
+html[data-film] .film #nutricion h2 {
+  font-size: clamp(1.95rem, min(4.5vw, 8vh), 4.9rem);
+}
+
+html[data-film] .film #comunidad h2,
+html[data-film] .film #visitanos h2 {
+  font-size: clamp(1.95rem, min(4.7vw, 8.6vh), 5rem);
+}
+
+html[data-film] .load {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(200px, auto) auto 1fr;
+  align-items: end;
+  gap: 0 34px;
+  padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) calc(clamp(18px, 3.4vh, 34px) + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
+}
+
+.load-weight {
+  display: grid;
+  line-height: 1.1;
+}
+
+.load-weight strong {
+  font-size: clamp(1.625rem, 2.3vw, 2.25rem);
+  font-weight: 800;
+  font-stretch: 125%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.load-weight span {
+  margin-top: 6px;
+  color: var(--gray-2);
+  font-size: 0.875rem;
+}
+
+.load-sleeve {
+  position: relative;
+  display: flex;
+}
+
+/* The bar itself. */
+.load-sleeve::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: -14px;
+  height: 4px;
+  margin-top: -2px;
+  background: linear-gradient(var(--gray-2), var(--gray-3));
+}
+
+.load-sleeve a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 32px;
+  height: 52px;
+  text-decoration: none;
+}
+
+.load-sleeve li:has(i + i) a {
+  width: 38px;
+}
+
+.load-sleeve i {
+  display: block;
+  width: 9px;
+  height: calc(var(--size) * 44px);
+  border: 1px solid var(--gray-2);
+  background: var(--black);
+  transform: translateX(7px);
+  transition:
+    transform 0.16s ease-in,
+    background-color 0.16s,
+    border-color 0.16s;
+}
+
+.load-sleeve .load-collar {
+  width: 5px;
+  height: 18px;
+}
+
+.load-sleeve [data-loaded] i {
+  border-color: var(--white);
+  background: var(--white);
+  transform: none;
+}
+
+.load-sleeve a:hover i {
+  border-color: var(--white);
+}
+
+.load-sleeve a > span {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  padding: 5px 9px;
+  background: var(--brand-black);
+  font-size: 0.8125rem;
+  font-weight: 560;
+  line-height: 1.3;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.load-sleeve a:focus-visible > span {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .load-sleeve a:hover > span {
+    visibility: visible;
+  }
+}
+
+.load-steps {
+  display: flex;
+  justify-self: end;
+}
+
+.load-steps button {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid var(--gray-3);
+  background: rgb(0 0 0 / 0.4);
+  cursor: pointer;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+
+.load-steps button + button {
+  margin-left: -1px;
+}
+
+.load-steps button:hover {
+  background: var(--white);
+  color: var(--black);
+}
+
+.load-steps button[aria-disabled="true"] {
+  background: rgb(0 0 0 / 0.4);
+  color: var(--gray-3);
+  cursor: default;
+}
+
+.load-steps button:focus-visible {
+  z-index: 1;
+}
+
+/* Netlify's free plan puts a badge over the bottom right corner. While it is there, keep clear of it. */
+html[data-film]:has(#nl-badge-frame) .load-steps {
+  margin-right: calc(206px - var(--gutter));
+}
+
+/* ---------- Upright screens: picture above, words below ---------- */
+
+@media (max-aspect-ratio: 1/1) {
+  .film {
+    --logo-big: clamp(200px, 62vw, 380px);
+    --logo-ratio: 0.48;
+  }
+
+  .film h1,
+  .film h2 {
+    font-size: clamp(2.1rem, min(10.4vw, 6.4vh), 5rem);
+  }
+
+  html[data-film] .film [data-scene] {
+    justify-content: start;
+    padding-bottom: calc(166px + env(safe-area-inset-bottom));
+  }
+
+  html[data-film] .film [data-place="left"] .film-words,
+  html[data-film] .film [data-place="right"] .film-words {
+    width: auto;
+    max-width: 620px;
+  }
+
+  html[data-film] .film [data-place="center"] {
+    justify-content: center;
+    padding-top: 58vh;
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+
+  html[data-film] .film #inicio h1 {
+    font-size: clamp(1.75rem, min(8.2vw, 4.6vh), 3.4rem);
+  }
+
+  html[data-film] .film #disciplina h2,
+  html[data-film] .film #comunidad h2,
+  html[data-film] .film #nutricion h2,
+  html[data-film] .film #visitanos h2 {
+    font-size: clamp(1.85rem, min(8.6vw, 5.2vh), 4rem);
+  }
+
+  html[data-film] .film #empieza {
+    padding-top: 44vh;
+  }
+
+  html[data-film] .film #empieza h2 {
+    font-size: clamp(2.2rem, min(10.6vw, 6.4vh), 5rem);
+  }
+
+  .film #empieza .film-actions {
+    gap: 6px 30px;
+    margin-top: 18px;
+  }
+
+  .optional {
+    display: none;
+  }
+
+  html[data-film] .load {
+    grid-template-columns: 1fr auto;
+    gap: 8px 20px;
+  }
+
+  .load-sleeve {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .load-sleeve::before {
+    right: 0;
+  }
+
+  .load-sleeve li {
+    flex: 1;
+  }
+
+  .load-sleeve li a,
+  .load-sleeve li:has(i + i) a {
+    width: 100%;
+    height: 48px;
+  }
+
+  .load-steps button {
+    width: 48px;
+    height: 48px;
+  }
+
+  html[data-film]:has(#nl-badge-frame) .load-steps {
+    margin-right: 0;
+  }
+
+  html[data-film]:has(#nl-badge-frame) .load {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+
+  html[data-film]:has(#nl-badge-frame) .film [data-scene] {
+    padding-bottom: calc(196px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- Small phones ---------- */
+
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .film {
+    --top: 14px;
+  }
+
+  .film-words > p {
+    margin-top: 10px;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  html[data-film] .film #inicio {
+    padding-top: 56vh;
+  }
+
+  .film #empieza p {
+    display: none;
+  }
+
+  .visit {
+    gap: 14px 40px;
+    margin-top: 14px;
+  }
+
+  .visit .cta {
+    margin-top: 10px;
+  }
+
+  html[data-film] .load {
+    gap: 2px 20px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  html[data-film] .film [data-scene],
+  html[data-film] .film [data-place="center"] {
+    padding-bottom: calc(122px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 359px) {
+  .hours {
+    grid-template-columns: 1fr;
+    gap: 0;
+    font-size: 1rem;
+  }
+
+  .hours dd {
+    margin-bottom: 6px;
+  }
+}
+
+/* ---------- Phones held sideways ---------- */
+
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .film {
+    --top: 14px;
+  }
+
+  html[data-film] .film [data-scene] {
+    padding-top: 58px;
+    padding-bottom: 76px;
+  }
+
+  html[data-film] .film #inicio {
+    padding-top: 60vh;
+    padding-bottom: 0;
+  }
+
+  html[data-film] .film #inicio h1 {
+    font-size: 1.5rem;
+  }
+
+  html[data-film] .film #empieza {
+    padding-top: 44vh;
+    padding-bottom: 0;
+  }
+
+  .film #empieza p {
+    display: none;
+  }
+
+  .film-words > p {
+    margin-top: 8px;
+    font-size: 1rem;
+  }
+
+  .film-actions {
+    margin-top: 10px;
+  }
+
+  .cta {
+    min-height: 44px;
+  }
+
+  .visit {
+    gap: 8px 40px;
+    margin-top: 10px;
+  }
+
+  .visit .cta {
+    margin-top: 6px;
+  }
+
+  .hours {
+    gap: 2px 22px;
+    font-size: 1rem;
+  }
+
+  .hours dd span {
+    display: inline;
+  }
+
+  .hours dd span + span::before {
+    content: " y ";
+    font-weight: 420;
+  }
+
+  .load-weight span {
+    display: none;
+  }
+
+  .load-sleeve a,
+  .load-steps button {
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film *,
+  .film *::before {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+
+  .film-stills picture {
+    transition: opacity 0.3s linear !important;
+  }
+}

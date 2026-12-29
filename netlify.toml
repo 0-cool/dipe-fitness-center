@@ -1,0 +1,9 @@
+# Netlify reads this file on every deploy.
+
+[build]
+  # Updates the database first, so the new pages never meet an old one.
+  command = "npm run db:migrate && npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

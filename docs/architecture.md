@@ -1,0 +1,109 @@
+# Cómo está hecho
+
+Un proyecto, dos áreas que no se mezclan. La web nunca carga código de la
+administración, y la administración nunca carga la película.
+
+```
+src/
+  app/
+    (site)/page.tsx       La web pública. HTML estático.
+    (admin)/admin/        La administración. Se genera en cada visita.
+      entrar, instalar    Las dos pantallas sin sesión.
+      (panel)/            Todo lo demás.
+      buscar, exportar    Respuestas en JSON y CSV.
+  content/                Los datos del gimnasio y los textos de la web.
+  film/                   La película.
+  admin/                  Piezas de pantalla de la administración.
+    actions/              Lo que pasa al pulsar un botón. Lee el formulario y llama a server/gym.
+  server/
+    gym/                  Las reglas del negocio. Aquí se decide todo.
+    auth/                 Cuentas, contraseñas y sesiones.
+    db/                   La conexión.
+  lib/                    Fechas, dinero, teléfonos, membresías. Funciones puras.
+netlify/database/migrations/  Las tablas, en SQL.
+tests/                    Las reglas, comprobadas contra un PostgreSQL de verdad.
+tools/                    Órdenes para la terminal.
+```
+
+## La web
+
+**La imagen depende de un solo número.** El cabezal va de 0 a 7. La cámara, las
+luces, los discos y el magnesio salen de él, y por eso volver atrás es la película
+al revés y cada escena tiene un principio y un final exactos.
+
+**La película se dibuja, no se filma.** El gimnasio todavía no tiene video. El
+escenario son unos 160 KB de código, nítido a cualquier tamaño y encuadrado aparte
+para teléfonos. Cuando haya video, puede reemplazar escenas una por una.
+
+**La calidad se ajusta al equipo.** `projector.ts` reconoce las tarjetas gráficas
+integradas y baja la resolución mientras la cámara se mueve; al parar, dibuja un
+último cuadro a tamaño completo. Si ni así va fluido, quedan las fotos fijas.
+
+**Las palabras son HTML primero.** Buscadores, lectores de pantalla y teléfonos
+lentos reciben todo el contenido.
+
+## La administración
+
+### Reglas que no conviene cambiar
+
+- **Las fechas son días, no instantes.** Un vencimiento es el texto `2027-01-29`,
+  contado con el reloj de Santo Domingo. Nadie vence a las 8 de la noche porque el
+  servidor esté en otra zona.
+- **Un mes termina el mismo día del mes siguiente**, y ese día todavía se puede
+  entrenar. Quien paga el 31 vence el 28 de febrero y vuelve al 31 en marzo.
+- **Renovar antes no quita días:** la membresía nueva empieza donde termina la
+  anterior. Renovar tarde empieza hoy.
+- **«Vencido» no se guarda en ningún sitio.** Se calcula al mirar, así nunca queda
+  desactualizado.
+- **El dinero son centavos enteros.** Nunca decimales.
+- **Los pagos no se editan ni se borran, solo se anulan.** Lo garantiza la propia
+  base de datos, no solo la pantalla.
+- **Lo vendido se queda como se vendió.** Cambiar un plan no toca lo anterior.
+- **Pulsar dos veces cobra una.** Cada cobro lleva un número único que se genera al
+  abrir la página.
+
+### Seguridad
+
+- No hay enlaces a `/admin`, no aparece en `robots.txt` ni en el mapa del sitio, y
+  pide a los buscadores que no lo indexen. Eso evita curiosos. Lo que protege son
+  las cuentas.
+- Cada página y cada acción comprueban la sesión y el permiso antes de leer nada.
+- De las contraseñas se guarda solo una huella (scrypt), y de las sesiones también.
+- Cinco intentos fallidos bloquean ese usuario en ese lugar por 15 minutos.
+- Quitar el acceso a alguien, o cambiarle la contraseña, cierra su sesión al
+  momento.
+- La primera cuenta pide un código que solo conoce quien administra Netlify.
+
+### WhatsApp
+
+Hoy, «Avisar» abre WhatsApp con el mensaje escrito y una persona lo envía. No
+cuesta nada, no necesita permisos de Meta y queda anotado a quién se avisó. Los
+mensajes se editan en `/admin/mensajes`.
+
+Para que salgan solos hace falta la API de WhatsApp Business:
+
+- Los avisos que empieza el gimnasio tienen que usar plantillas aprobadas por Meta.
+- Meta cobra por mensaje. Hay que mirar las tarifas vigentes antes de decidir.
+- El número tiene que estar en WhatsApp **Business**. Puede seguir en el teléfono
+  y en el sistema a la vez si se conecta a través de un socio de Meta.
+
+El sitio ya está preparado: `server/gym/messages.ts` sabe a quién le toca aviso y
+con qué texto, y guarda quién aceptó recibirlos. Faltaría una tarea diaria que
+recorra esa lista.
+
+### Tablas
+
+| Tabla | Guarda |
+| --- | --- |
+| `members` | Nombre, teléfono, permiso de WhatsApp, cumpleaños, emergencia, notas |
+| `plans` | Nombre, precio, duración |
+| `memberships` | Lo vendido: plan, precio y fechas tal como eran ese día |
+| `payments` | Monto, forma de pago, quién cobró, y si se anuló, quién y por qué |
+| `check_ins` | Cada entrada y cómo estaba el cliente al entrar |
+| `messages` | Los avisos preparados |
+| `staff`, `sessions`, `login_attempts` | Cuentas, sesiones e intentos |
+| `settings`, `activity` | Mensajes editados y registro de cambios delicados |
+
+Para cambiar una tabla se añade un archivo nuevo en `netlify/database/migrations`,
+con la fecha delante. Los que ya se aplicaron no se tocan: la orden que los aplica
+se niega a seguir si uno cambió.

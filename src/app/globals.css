@@ -1,0 +1,77 @@
+/* Brand tokens, shared by the public site and the admin. */
+:root {
+  --black: #000;
+  --brand-black: #1c1c1c; /* the logo's own background */
+  --white: #fff;
+  --gray-1: #d2d2d2;
+  --gray-2: #9c9c9c;
+  --gray-3: #5e5e5e;
+
+  /* The angle the E and the D are cut at in the logo. */
+  --cut: 0.48;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--black);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--black);
+  color: var(--white);
+  font-family: var(--font-archivo), "Arial Black", Arial, sans-serif;
+  font-size: 1rem;
+  font-weight: 420;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ol {
+  list-style: none;
+}
+
+address {
+  font-style: normal;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 4px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
