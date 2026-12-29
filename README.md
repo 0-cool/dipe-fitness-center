@@ -5,9 +5,9 @@ La web pública del gimnasio y su área administrativa, en un solo proyecto.
 - **La web**, en `/`: una película de ocho escenas sobre una barra que se va
   cargando. Se recorre con el scroll y termina con 405 libras y nadie debajo:
   *Solo faltas tú.*
-- **La administración**, en `/admin`: clientes, membresías, entradas, cobros,
-  vencimientos y avisos por WhatsApp. Ninguna página enlaza con ella: se entra
-  escribiendo la dirección.
+- **La administración**, en `/admin`: clientes, mensualidades, pagos por día,
+  entradas, caja, vencimientos y avisos por WhatsApp. Ninguna página enlaza con
+  ella: se entra escribiendo la dirección.
 
 Hecho con Next.js, TypeScript, three.js y PostgreSQL. Cómo está organizado y por
 qué: [docs/architecture.md](docs/architecture.md).
@@ -46,7 +46,8 @@ Para empezar de cero, borra la carpeta `.data`.
    tablas y después construye la web.
 4. **Entra a `/admin`**, escribe el código y crea la cuenta del dueño. Desde ese
    momento la página de instalación deja de existir.
-5. Crea los planes, importa la lista de clientes y añade a tu equipo.
+5. Revisa los precios, sube el Excel del gimnasio y añade a tu equipo. La primera
+   pantalla te lleva por esos tres pasos.
 
 Si falta algo, `/admin` lo explica en pantalla. La web pública funciona siempre,
 con base de datos o sin ella.
@@ -65,15 +66,58 @@ qué plan gratuito aguanta (límites consultados en diciembre de 2026):
 Con Netlify Database no se define `DATABASE_URL`: Netlify pone la suya y aplica
 los cambios de `netlify/database/migrations` por su cuenta.
 
+## Los precios
+
+Vienen puestos y se cambian en `/admin/planes`, sin tocar código:
+
+| Plan | Precio |
+| --- | --- |
+| Inscripción y primer mes | RD$1,100 |
+| Mensualidad | RD$950 |
+| Pase por día | RD$100 |
+
+## Traer el Excel del gimnasio
+
+En `/admin/clientes/importar` se sube el mismo archivo que el gimnasio ya usa, sin
+prepararlo. El sistema entiende sus columnas y muestra cómo queda todo antes de
+guardar nada.
+
+| En el Excel | En el sistema |
+| --- | --- |
+| `NO.` | El número de cliente. Se conserva |
+| `TELÉFONO`, en la columna que quieras | Su teléfono, escrito de cualquier forma |
+| `TANDA`, AM o PM | Mañana o tarde |
+| `M / D`: M o XDIARIO | Paga por mes o por día |
+| `FECHA DE PAGO` | El día en que vence |
+| «PONER FECHA CUANDO ASISTA» | Una mensualidad pagada, esperando en su fondo |
+| `REFERENCIA`, un número | Dinero en su fondo; si es negativo, lo que debe; del 1 al 9, días pagados |
+| `REFERENCIA`, un texto | Una nota del cliente |
+| Un 1 en la columna de un día | Una entrada ese día |
+
+Las filas sin nombre o repetidas no entran, y las que parecen un error se señalan.
+Mientras nadie haya usado a esos clientes, la importación entera se puede deshacer.
+
+Se puede volver a subir cuando se quiera, por ejemplo después de añadir teléfonos.
+Entra quien falte y se completan los teléfonos vacíos. A quien ya estaba no se le
+cambia nada más: desde la primera importación, los pagos y las entradas se llevan
+aquí y no en el Excel.
+
+El camino de vuelta también existe: en Asistencia, «Ver el mes completo» se
+descarga con las mismas columnas.
+
+`tests/support/lista.xlsx` es un archivo pequeño con esa forma y gente inventada,
+por si quieres probar sin datos reales.
+
 ## Quién puede hacer qué
 
 | | Recepción | Dueño |
 | --- | --- | --- |
 | Marcar entradas, registrar y editar clientes | Sí | Sí |
-| Vender, renovar y cobrar al precio del plan | Sí | Sí |
+| Cobrar el día, vender, renovar, recibir dinero y anotar consumos | Sí | Sí |
+| Deshacer un día recién cobrado | 15 minutos, si lo cobró esa persona | Lo mismo, y después puede anularlo |
 | Avisar por WhatsApp | Sí | Sí |
 | Ver la caja | Solo la de hoy | Cualquier día y mes |
-| Cambiar precios, fechas de vencimiento y anular pagos | No | Sí, con motivo |
+| Cambiar precios, fechas de vencimiento y anular | No | Sí, con motivo |
 | Planes, mensajes, personal, importar y descargar listas | No | Sí |
 
 Los pagos nunca se borran ni se modifican. Se anulan, y queda escrito quién,
@@ -99,8 +143,7 @@ cuándo y por qué.
 | Colores | `src/app/globals.css` |
 | Logo | reemplaza `public/brand/dipe-logo-white.svg` |
 
-Los planes, precios y mensajes de WhatsApp se cambian desde `/admin`, sin tocar
-código. Si cambias algo en `src/film/set`, vuelve a tomar las fotos fijas con
+Los precios y los mensajes de WhatsApp se cambian desde `/admin`. Si cambias algo en `src/film/set`, vuelve a tomar las fotos fijas con
 `npm run stills` (instrucciones al principio de `tools/stills.mjs`).
 
 ## Lo que falta del gimnasio

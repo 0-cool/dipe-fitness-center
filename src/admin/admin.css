@@ -282,6 +282,7 @@ html:has(#nl-badge-frame) .panel .page {
 }
 
 section + section,
+.two > * + *,
 .section {
   margin-top: 44px;
 }
@@ -303,7 +304,7 @@ section + section,
     align-items: start;
   }
 
-  .two > section + section {
+  .two > * + * {
     margin-top: 0;
   }
 }
@@ -375,6 +376,12 @@ section + section,
 .btn.plain::before,
 .btn.danger::before {
   content: none;
+}
+
+/* A button that is really the label of a file box. */
+.btn:has(:focus-visible) {
+  outline: 2px solid var(--white);
+  outline-offset: 3px;
 }
 
 .btn.plain:hover {
@@ -456,7 +463,7 @@ section + section,
   font-weight: 600;
 }
 
-.admin input:not([type="radio"], [type="checkbox"]),
+.admin input:not([type="radio"], [type="checkbox"], [type="file"]),
 .admin select,
 .admin textarea {
   width: 100%;
@@ -734,7 +741,7 @@ section + section,
 }
 
 .row.members .phone,
-.row.members .plan {
+.row.members .shift {
   display: none;
 }
 
@@ -744,7 +751,7 @@ section + section,
 
 @media (min-width: 760px) {
   .row.members {
-    grid-template-columns: 4.4ch minmax(0, 1.3fr) 12ch minmax(0, 0.7fr) minmax(244px, 1fr);
+    grid-template-columns: 4.4ch minmax(0, 1.3fr) 12ch 7ch minmax(244px, 1fr);
   }
 
   .row.members .number:first-child {
@@ -754,7 +761,7 @@ section + section,
   }
 
   .row.members .phone,
-  .row.members .plan {
+  .row.members .shift {
     display: block;
   }
 
@@ -810,6 +817,11 @@ section + section,
   white-space: nowrap;
 }
 
+.fund {
+  color: var(--white);
+  white-space: nowrap;
+}
+
 .plates {
   display: block;
   width: auto;
@@ -840,6 +852,7 @@ section + section,
 }
 
 .filters a[aria-current] {
+  scroll-initial-target: nearest; /* on a phone, starts in sight */
   border-color: var(--white);
   color: var(--white);
   font-weight: 660;
@@ -854,6 +867,25 @@ section + section,
 .search input {
   flex: 1;
   min-width: 0;
+}
+
+.admin .search select,
+.admin .pick select {
+  width: auto;
+}
+
+@media (max-width: 559px) {
+  .search {
+    flex-wrap: wrap;
+  }
+
+  .search input {
+    flex-basis: 100%;
+  }
+
+  .admin .search select {
+    flex: 1;
+  }
 }
 
 .pages {
@@ -976,6 +1008,13 @@ section + section,
   font-weight: 560;
 }
 
+.outcome .note {
+  max-width: 68ch;
+  font-size: 1rem;
+  font-weight: 480;
+  white-space: pre-line;
+}
+
 .outcome .plates {
   color: var(--black);
 }
@@ -1007,12 +1046,31 @@ section + section,
   outline-color: var(--black);
 }
 
+/* Asking for a phone while the person is still at the desk. */
+.outcome .ask {
+  display: grid;
+  gap: 14px 24px;
+  max-width: 460px;
+  padding-top: 18px;
+  border-top: 1px solid rgb(0 0 0 / 35%);
+}
+
+.outcome :is(.wrong, .done) {
+  color: var(--black);
+  font-weight: 700;
+}
+
+.outcome .ask input[type="checkbox"] {
+  accent-color: var(--black);
+}
+
 @media (min-width: 700px) {
   .outcome {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .outcome .group {
+  .outcome > .group,
+  .outcome .ask {
     grid-column: 1 / -1;
   }
 }
@@ -1164,6 +1222,13 @@ section + section,
   font-stretch: 112%;
 }
 
+.sums div dd.detail {
+  color: var(--gray-2);
+  font-size: 0.9375rem;
+  font-weight: 460;
+  font-stretch: 100%;
+}
+
 /* Amounts side by side: each bar is measured against the biggest one shown. */
 .bars {
   display: grid;
@@ -1207,6 +1272,130 @@ section + section,
   font-weight: 640;
 }
 
+/* ---------- The month ---------- */
+
+/* Scrolls on its own, so the days and the names stay in sight, as when freezing panes in Excel. */
+.month {
+  max-height: calc(100dvh - 72px);
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  overscroll-behavior-x: contain;
+}
+
+.month table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.month :is(th, td) {
+  height: 32px;
+  padding: 0;
+  border-bottom: 1px solid #1c1c1c;
+  background: var(--black);
+  background-clip: padding-box;
+  font-size: 0.875rem;
+  font-weight: 460;
+  text-align: center;
+}
+
+.month :is(th, td):not(:first-child, :last-child) {
+  min-width: 23px;
+  border-left: 1px solid #1c1c1c;
+}
+
+.month tr [data-monday] {
+  border-left-color: var(--gray-3);
+}
+
+.month :is(th, td):last-child {
+  min-width: 52px;
+  padding-left: 10px;
+  font-weight: 640;
+  text-align: right;
+}
+
+.month thead {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+}
+
+.month thead tr:first-child th {
+  height: 46px;
+  color: var(--gray-1);
+}
+
+.month thead [aria-current] {
+  color: var(--white);
+  font-weight: 760;
+}
+
+.month abbr {
+  display: block;
+  color: var(--gray-2);
+  text-decoration: none;
+}
+
+.month thead tr:last-child :is(th, td) {
+  border-bottom-color: var(--gray-3);
+  color: var(--gray-1);
+}
+
+.month :is(th, td):first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  min-width: 128px;
+  max-width: 128px;
+  padding: 0 12px 0 0;
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.month tbody a {
+  color: var(--white);
+  text-decoration: none;
+}
+
+.month tbody a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.28em;
+}
+
+.month tbody a:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A visit is a white square; the number only matters when there were two. */
+.month tbody td:not(:empty, :last-child) {
+  background: var(--white);
+  color: var(--black);
+  font-weight: 640;
+}
+
+.month tbody tr:hover :is(th, td:empty, td:last-child) {
+  background: var(--brand-black);
+}
+
+@media (min-width: 760px) {
+  .month :is(th, td):first-child {
+    min-width: 190px;
+    max-width: 196px;
+  }
+}
+
+@media (min-width: 1400px) {
+  .month :is(th, td):first-child {
+    max-width: 320px;
+  }
+}
+
 /* ---------- Signing in ---------- */
 
 .door {
@@ -1247,14 +1436,14 @@ section + section,
   counter-reset: step;
 }
 
-.steps li {
+.steps > li {
   display: grid;
   grid-template-columns: 2.2ch 1fr;
   gap: 10px;
   counter-increment: step;
 }
 
-.steps li::before {
+.steps > li::before {
   content: counter(step);
   font-weight: 700;
   font-stretch: 112%;

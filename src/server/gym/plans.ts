@@ -1,21 +1,27 @@
 import { pesos } from "@/lib/money";
-import type { Length } from "@/lib/membership";
+import { isDayPass, type Length } from "@/lib/membership";
 import type { Database, Sql } from "../db";
 import { record } from "./log";
 import { Rule, ownerOnly, type Staff } from "./rule";
 
-export type Plan = Length & { id: number; name: string; priceCents: number; active: boolean };
-export type PlanInput = Length & { name: string; priceCents: number };
+/** `joining` marks what people buy the first time, like the enrolment. */
+export type Plan = Length & { id: number; name: string; priceCents: number; joining: boolean; active: boolean };
+export type PlanInput = Length & Pick<Plan, "name" | "priceCents" | "joining">;
 
-type Raw = Length & { id: number; name: string; price_cents: number; active: boolean };
+type Raw = Length & { id: number; name: string; price_cents: number; joining: boolean; active: boolean };
 const toPlan = ({ price_cents, ...rest }: Raw): Plan => ({ ...rest, priceCents: price_cents });
 
 export const listPlans = async (sql: Sql, { active }: { active: boolean }) =>
   (
     await sql<Raw>`
-      select id, name, price_cents, unit, count, active from plans where active or not ${active}::boolean
-      order by active desc, array_position(array['month', 'week', 'day'], unit), count, price_cents, id`
+      select id, name, price_cents, unit, count, joining, active from plans where active or not ${active}::boolean
+      order by active desc, joining desc, array_position(array['month', 'week', 'day'], unit), count, price_cents, id`
   ).map(toPlan);
+
+/** What a single day costs, if the gym sells days. */
+export const dayPlan = (plans: Plan[]) => plans.find((plan) => plan.active && isDayPass(plan)) ?? null;
+/** The month most people renew. */
+export const monthPlan = (plans: Plan[]) => plans.find((plan) => plan.active && !plan.joining && plan.unit === "month" && plan.count === 1) ?? null;
 
 const taken = (error: unknown) => (error as { constraint?: string }).constraint === "plans_name";
 
@@ -24,13 +30,14 @@ export async function savePlan(db: Database, staff: Staff, id: number | null, in
   try {
     await db.transaction(async (sql) => {
       if (id === null) {
-        await sql`insert into plans (name, price_cents, unit, count) values (${input.name}, ${input.priceCents}, ${input.unit}, ${input.count})`;
+        await sql`insert into plans (name, price_cents, unit, count, joining) values (${input.name}, ${input.priceCents}, ${input.unit}, ${input.count}, ${input.joining})`;
         await record(sql, staff, "Plan nuevo", `${input.name}, ${pesos(input.priceCents)}`);
         return;
       }
-      const [before] = await sql<Raw>`select id, name, price_cents, unit, count, active from plans where id = ${id} for update`;
+      const [before] = await sql<Raw>`select id, name, price_cents, unit, count, joining, active from plans where id = ${id} for update`;
       if (!before) throw new Rule("Ese plan no existe.");
-      await sql`update plans set name = ${input.name}, price_cents = ${input.priceCents}, unit = ${input.unit}, count = ${input.count} where id = ${id}`;
+      await sql`update plans set name = ${input.name}, price_cents = ${input.priceCents}, unit = ${input.unit}, count = ${input.count}, joining = ${input.joining}
+        where id = ${id}`;
       await record(sql, staff, "Plan cambiado", `Ahora ${input.name}, ${pesos(input.priceCents)}. Antes ${before.name}, ${pesos(before.price_cents)}`);
     });
   } catch (error) {

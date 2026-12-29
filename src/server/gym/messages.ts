@@ -32,7 +32,7 @@ export async function saveTemplate(db: Database, staff: Staff, kind: string, tex
 export const reminderKind = ({ state }: Standing): "soon" | "today" | "expired" | null =>
   state === "soon" || state === "today" || state === "expired" ? state : null;
 
-type Reader = Pick<MemberRow, "id" | "name" | "plan" | "standing" | "owed">;
+type Reader = Pick<MemberRow, "id" | "name" | "plan" | "standing" | "balance">;
 
 /** Writes a message for one client. A receipt for part of the price also says what is left to pay. */
 export function compose(all: Templates, kind: Kind, member: Reader, extra: Blanks = {}): string {
@@ -42,9 +42,10 @@ export function compose(all: Templates, kind: Kind, member: Reader, extra: Blank
     plan: member.plan ?? "tu plan",
     fecha: member.standing.until ? shortDay(member.standing.until) : "",
     cuando: whenInWords(member.standing.days),
+    saldo: member.balance > 0 ? `${pesos(member.balance)} a favor` : member.balance < 0 ? `debes ${pesos(-member.balance)}` : "al corriente",
     ...extra,
   });
-  return kind === "receipt" && member.owed > 0 ? `${body} Te queda por pagar ${pesos(member.owed)}.` : body;
+  return kind === "receipt" && member.balance < 0 ? `${body} Te queda por pagar ${pesos(-member.balance)}.` : body;
 }
 
 /** WhatsApp opens with the text ready; this keeps note of it, so nobody is reminded twice. */
@@ -71,13 +72,13 @@ export async function dueMembers(sql: Sql, today: Day, { ahead = 7, behind = 30 
   const ids = await sql<{ id: number; reminded: Date | null }>`
     select m.id, (select max(g.at) from messages g where g.member_id = m.id and g.kind in ('soon', 'today', 'expired')) as reminded
     from members m
-    where m.archived_at is null and (
-      select max(s.ends_on) from memberships s where s.member_id = m.id and s.cancelled_at is null
+    where m.archived_at is null and not m.by_day and (
+      select max(s.ends_on) from memberships s where s.member_id = m.id and s.cancelled_at is null and not s.day_pass
     ) between ${addDays(today, -behind)}::date and ${addDays(today, ahead)}::date`;
   if (!ids.length) return { today: [], ahead: [], behind: [] };
   const reminded = new Map(ids.map((r) => [r.id, r.reminded]));
   const { rows } = await listMembers(sql, { ids: [...reminded.keys()], limit: ids.length }, today);
-  const due = rows.filter((r) => r.standing.until).map((r) => ({ ...r, reminded: reminded.get(r.id) ?? null }));
+  const due = rows.filter((r) => r.standing.until && r.standing.state !== "paid").map((r) => ({ ...r, reminded: reminded.get(r.id) ?? null }));
   const distance = (r: Due) => daysBetween(today, r.standing.until!);
   const sorted = due.toSorted((a, b) => distance(a) - distance(b));
   return {

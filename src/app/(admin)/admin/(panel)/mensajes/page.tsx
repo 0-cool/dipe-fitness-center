@@ -14,10 +14,11 @@ export default async function Messages() {
   const sample = (kind: Kind): Blanks => ({
     nombre: "Ana",
     numero: "1001",
-    plan: "Mensual",
-    monto: "RD$1,500",
-    fecha: shortDay(addDays(today, { soon: 3, today: 0, expired: -4, receipt: 30, welcome: 30 }[kind])),
+    plan: "Mensualidad",
+    monto: kind === "deposit" ? "RD$500" : "RD$950",
+    fecha: shortDay(addDays(today, { soon: 3, today: 0, expired: -4, receipt: 30, deposit: 30, welcome: 30 }[kind])),
     cuando: whenInWords(3),
+    saldo: "RD$500 a favor",
   });
   return (
     <>

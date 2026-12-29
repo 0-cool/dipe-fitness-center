@@ -32,6 +32,9 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
           </p>
         </div>
         <div className="group">
+          <Link className="btn text" href={`/admin/asistencia/mes?mes=${day.slice(0, 7)}`} prefetch={false}>
+            Ver el mes completo
+          </Link>
           <Link className="btn plain" href={`/admin/asistencia?dia=${addDays(day, -1)}`} prefetch={false}>
             Día anterior
           </Link>

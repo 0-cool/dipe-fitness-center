@@ -9,8 +9,8 @@ import { enter } from "@/server/auth/session";
 export const metadata: Metadata = { title: "Datos del cliente" };
 
 export default async function EditMember({ params }: { params: Promise<{ id: string }> }) {
-  const shift = await enter();
-  const member = await memberFrom(params, shift);
+  const desk = await enter();
+  const member = await memberFrom(params, desk);
   return (
     <>
       <Link className="back" href={`/admin/clientes/${member.id}`}>
@@ -32,7 +32,7 @@ export default async function EditMember({ params }: { params: Promise<{ id: str
           Guardar
         </Submit>
       </Form>
-      {shift.staff.role === "owner" && (
+      {desk.staff.role === "owner" && (
         <section className="section">
           <h2>{member.archived ? "Este cliente está archivado" : "Archivar"}</h2>
           <p className="soft" style={{ margin: "6px 0 14px", maxWidth: "60ch" }}>

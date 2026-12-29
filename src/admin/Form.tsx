@@ -10,9 +10,9 @@ const State = createContext<{ reply: Reply; pending: boolean }>({ reply: null, p
 /**
  * A form that keeps what was typed when something is wrong, points at the field
  * to fix, and says so when it is saved. `clear` empties it then, for adding one
- * thing after another.
+ * thing after another; `once` leaves only what was said, when there is no more to do.
  */
-export function Form({ action, className = "form", clear = false, children }: { action: Action; className?: string; clear?: boolean; children: ReactNode }) {
+export function Form({ action, className = "form", clear = false, once = false, children }: { action: Action; className?: string; clear?: boolean; once?: boolean; children: ReactNode }) {
   const [reply, send, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
 
@@ -34,6 +34,7 @@ export function Form({ action, className = "form", clear = false, children }: { 
     startTransition(() => send(data));
   };
 
+  if (once && reply && "ok" in reply) return <p className="done">{reply.ok}</p>;
   return (
     <State value={{ reply, pending }}>
       <form ref={form} className={className} action={send} onSubmit={submit}>
@@ -153,8 +154,10 @@ export function Select({ label, name, hint, options, ...select }: Labelled & { o
   );
 }
 
+type ChoiceProps = Labelled & { options: Option[]; value?: string; defaultValue?: string; onPick?: (value: string) => void; width?: string; required?: boolean };
+
 /** One choice among a few, all in sight. */
-export function Choices({ label, name, options, value, defaultValue, onPick, width }: Labelled & { options: Option[]; value?: string; defaultValue?: string; onPick?: (value: string) => void; width?: string }) {
+export function Choices({ label, name, options, value, defaultValue, onPick, width, required = true }: ChoiceProps) {
   return (
     <fieldset>
       <legend>{label}</legend>
@@ -165,7 +168,7 @@ export function Choices({ label, name, options, value, defaultValue, onPick, wid
               type="radio"
               name={name}
               value={option.value}
-              required
+              required={required}
               {...(onPick ? { checked: value === option.value, onChange: () => onPick(option.value) } : { defaultChecked: defaultValue === option.value })}
             />
             <span>{option.label}</span>

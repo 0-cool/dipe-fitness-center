@@ -18,18 +18,20 @@ let shared: Promise<Database> | undefined;
 export async function emptyDatabase(): Promise<Database> {
   const db = await (shared ??= server ? connect(server) : openLocal());
   await db.sql`
-    truncate staff, sessions, login_attempts, plans, members, memberships, payments, check_ins, messages, settings, activity restart identity cascade`;
+    truncate staff, sessions, login_attempts, plans, imports, members, memberships, payments, adjustments, check_ins, messages, settings, activity
+    restart identity cascade`;
   return db;
 }
 
-/** A gym: an owner, someone at the desk and the usual plans. */
+/** A gym: an owner, someone at the desk, the prices DIPE has and one plan counted in days. */
 export async function openGym() {
   const db = await emptyDatabase();
   const owner = await hire(db, "Dueño", "owner");
   const desk = await hire(db, "Recepción", "desk");
-  await savePlan(db, owner, null, { name: "Mensual", priceCents: 150_000, unit: "month", count: 1 });
-  await savePlan(db, owner, null, { name: "Quincenal", priceCents: 90_000, unit: "day", count: 15 });
-  await savePlan(db, owner, null, { name: "Pase de un día", priceCents: 20_000, unit: "day", count: 1 });
+  await savePlan(db, owner, null, { name: "Inscripción", priceCents: 110_000, unit: "month", count: 1, joining: true });
+  await savePlan(db, owner, null, { name: "Mensualidad", priceCents: 95_000, unit: "month", count: 1, joining: false });
+  await savePlan(db, owner, null, { name: "Quincenal", priceCents: 60_000, unit: "day", count: 15, joining: false });
+  await savePlan(db, owner, null, { name: "Pase por día", priceCents: 10_000, unit: "day", count: 1, joining: false });
   const plans = Object.fromEntries((await db.sql<{ id: number; name: string }>`select id, name from plans`).map((p) => [p.name, p.id]));
   return { db, owner, desk, plans };
 }
@@ -42,7 +44,7 @@ export async function hire(db: Database, name: string, role: Role): Promise<Staf
 }
 
 export const enroll = (db: Database, staff: Staff, name: string, more: Partial<MemberInput> = {}) =>
-  addMember(db, staff, { name, phone: null, whatsappOk: false, birthday: null, emergencyContact: null, notes: null, ...more });
+  addMember(db, staff, { name, phone: null, whatsappOk: false, shift: null, birthday: null, emergencyContact: null, notes: null, ...more });
 
 export const sale = (memberId: number, planId: number, more: Partial<Sale> = {}): Sale => ({
   requestId: randomUUID(),
@@ -53,6 +55,9 @@ export const sale = (memberId: number, planId: number, more: Partial<Sale> = {})
   payment: null,
   ...more,
 });
+
+/** What someone hands over in cash: an amount, or exactly what is missing. */
+export const cash = (amountCents: number | "exact") => ({ amountCents, method: "cash" as const, reference: null });
 
 /** Sells a plan on a given day and says when it ends. */
 export const sellOn = async (db: Database, staff: Staff, day: Day, ...args: Parameters<typeof sale>) =>

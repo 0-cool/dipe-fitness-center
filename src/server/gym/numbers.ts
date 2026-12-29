@@ -9,7 +9,7 @@ export async function numbersToday(sql: Sql, today: Day): Promise<Numbers> {
     select
       (select count(*) from members where archived_at is null) as members,
       (select count(distinct s.member_id) from memberships s join members m on m.id = s.member_id
-        where s.cancelled_at is null and m.archived_at is null and ${today}::date between s.starts_on and s.ends_on) as current,
+        where s.cancelled_at is null and not s.day_pass and m.archived_at is null and ${today}::date between s.starts_on and s.ends_on) as current,
       (select count(*) from plans where active) as plans,
       (select count(*) from check_ins where day = ${today}) as visits,
       (select coalesce(sum(amount_cents), 0) from payments where day = ${today} and voided_at is null) as "takenCents"`;

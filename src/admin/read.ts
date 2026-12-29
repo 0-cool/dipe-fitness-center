@@ -16,6 +16,10 @@ export function read(form: FormData) {
     raw,
     line,
     optional: (name: string, max?: number) => line(name, max) || null,
+    file(name: string): File | null {
+      const value = form.get(name);
+      return value instanceof File && value.size > 0 ? value : null;
+    },
     /** Several lines, for notes. */
     long: (name: string, max = 1000) => raw(name).replace(/\r\n/g, "\n").slice(0, max) || null,
     flag: (name: string) => raw(name) !== "",

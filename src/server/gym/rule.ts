@@ -1,11 +1,13 @@
 /**
  * Something the person at the desk can read and fix. Anything else that fails is
  * a bug. `field` names the form field it is about, so the form can point at it.
+ * `confirm` is what the button says when they may go ahead all the same.
  */
 export class Rule extends Error {
   constructor(
     message: string,
     readonly field?: string,
+    readonly confirm?: string,
   ) {
     super(message);
   }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { setPlanOnSale, storePlan } from "@/admin/actions/money";
-import { Field, Form, Select, Submit } from "@/admin/Form";
+import { Check, Field, Form, Select, Submit } from "@/admin/Form";
 import { UnfoldRow } from "@/admin/Unfold";
 import { lengthInWords } from "@/lib/membership";
 import { pesos, toField } from "@/lib/money";
@@ -24,7 +24,7 @@ export default async function Plans() {
         <section>
           {plans.length === 0 ? (
             <div className="empty">
-              <p>Todavía no hay planes. Crea el primero, por ejemplo el mensual.</p>
+              <p>Todavía no hay planes. Crea el primero, por ejemplo la mensualidad.</p>
             </div>
           ) : (
             <ul className="rows">
@@ -47,8 +47,7 @@ export default async function Plans() {
                     <span>
                       <span className={plan.active ? "name" : "name soft"}>{plan.name}</span>
                       <span className="detail">
-                        {lengthInWords(plan)}
-                        {!plan.active && ". Ya no se vende"}
+                        {[lengthInWords(plan), plan.joining && "Para quien se inscribe", !plan.active && "Ya no se vende"].filter(Boolean).join(". ")}
                       </span>
                     </span>
                     <span className="amount">{pesos(plan.priceCents)}</span>
@@ -72,8 +71,8 @@ function PlanForm({ plan }: { plan?: Plan }) {
     <Form action={storePlan} clear={!plan}>
       {plan && <input type="hidden" name="id" value={plan.id} />}
       <div className="pair">
-        <Field label="Nombre" name="name" defaultValue={plan?.name} placeholder="Mensual" autoComplete="off" required />
-        <Field label="Precio en pesos" name="price" inputMode="decimal" defaultValue={plan && toField(plan.priceCents)} placeholder="1500" autoComplete="off" required />
+        <Field label="Nombre" name="name" defaultValue={plan?.name} placeholder="Trimestral" autoComplete="off" required />
+        <Field label="Precio en pesos" name="price" inputMode="decimal" defaultValue={plan && toField(plan.priceCents)} placeholder="2700" autoComplete="off" required />
       </div>
       <div className="pair">
         <Field label="Dura" name="count" type="number" inputMode="numeric" min={1} max={366} defaultValue={plan?.count ?? 1} required />
@@ -88,6 +87,7 @@ function PlanForm({ plan }: { plan?: Plan }) {
           ]}
         />
       </div>
+      <Check label="Es para quien se inscribe" name="joining" defaultChecked={plan?.joining} hint="Se ofrece primero a los clientes nuevos, y de último a los demás." />
       <Submit className={plan ? "btn plain" : "btn"}>{plan ? "Guardar cambios" : "Crear plan"}</Submit>
     </Form>
   );

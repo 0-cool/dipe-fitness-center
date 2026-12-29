@@ -1,46 +1,58 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { changeEnd, undoPayment, undoSale } from "@/admin/actions/money";
+import { AccountForms } from "@/admin/AccountForms";
+import { changeEnd, undo } from "@/admin/actions/money";
 import { EntryButton } from "@/admin/EntryButton";
-import { Field, Form, Submit } from "@/admin/Form";
+import { Choices, Field, Form, Submit } from "@/admin/Form";
 import { memberFrom } from "@/admin/member";
 import { Plates } from "@/admin/Plates";
 import { StandingWords } from "@/admin/Standing";
-import { UnfoldRow } from "@/admin/Unfold";
 import { daysLeft, toneOf } from "@/admin/tone";
+import { UnfoldRow } from "@/admin/Unfold";
 import { Visits, WEEKS } from "@/admin/Visits";
 import { WhatsApp } from "@/admin/WhatsApp";
-import { addDays, dayOf, daysBetween, longDay, shortDay, span } from "@/lib/dates";
+import { addDays, briefDay, dayOf, daysBetween, longDay, shortDay, span, type Day } from "@/lib/dates";
 import { pesos } from "@/lib/money";
 import { showPhone, whatsappLink } from "@/lib/phone";
+import { SHIFTS } from "@/lib/shifts";
 import { KINDS, type Kind } from "@/lib/templates";
 import { enter } from "@/server/auth/session";
+import { movementsOf, usualConcepts, type Movement } from "@/server/gym/account";
 import { visitDays } from "@/server/gym/check-ins";
-import type { Member } from "@/server/gym/members";
 import { membershipsOf, type Membership } from "@/server/gym/memberships";
 import { compose, messagesOf, reminderKind, templates } from "@/server/gym/messages";
-import { METHODS, paymentsOf, type Payment } from "@/server/gym/payments";
+import { METHODS } from "@/server/gym/payments";
 
 export const metadata: Metadata = { title: "Cliente" };
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ recibo?: string; venta?: string }> };
+/** Someone who comes daily adds a line a day. The rest are a click away. */
+const SHOWN = 12;
+
+type Query = { recibo?: string; venta?: string; entro?: string; todo?: string };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Query> };
 
 export default async function MemberPage({ params, searchParams }: Props) {
-  const shift = await enter();
-  const { sql, staff, today } = shift;
-  const member = await memberFrom(params, shift);
-  const [memberships, payments, days, texts, messages, query] = await Promise.all([
+  const desk = await enter();
+  const { sql, staff, today } = desk;
+  const member = await memberFrom(params, desk);
+  const [memberships, movements, days, texts, messages, usual, query] = await Promise.all([
     membershipsOf(sql, member.id),
-    paymentsOf(sql, member.id),
+    movementsOf(sql, member.id),
     visitDays(sql, member.id, addDays(today, -7 * WEEKS)),
     templates(sql),
     messagesOf(sql, member.id),
+    usualConcepts(sql),
     searchParams,
   ]);
   const owner = staff.role === "owner";
-  const { standing, phone } = member;
-  const receipt = payments.find((p) => String(p.id) === query.recibo && !p.voided);
-  const sold = memberships.find((m) => String(m.id) === query.venta && !m.cancelledAt);
+  const { standing, phone, balance } = member;
+  const byDay = standing.state === "daily" || standing.state === "paid";
+
+  /** What was just done, to confirm it and offer the receipt. */
+  const done = movements.find((m) => !m.voided && (query.recibo ? String(m.paid?.receipt) === query.recibo : m.kind === "sale" && String(m.id) === query.venta));
+  // The old list has nothing to say here: what it brought was paid somewhere else.
+  const account = movements.filter((m) => m.kind !== "sale" || !m.imported);
+  const shown = query.todo ? account : account.slice(0, SHOWN);
 
   /** A button to write to this client, if they gave a phone and agreed to it. */
   const write = (kind: Kind, label: string, extra: Parameters<typeof compose>[3] = {}, className?: string) => {
@@ -53,7 +65,7 @@ export default async function MemberPage({ params, searchParams }: Props) {
     );
   };
   const reminder = reminderKind(standing);
-  const isNew = daysBetween(dayOf(member.since), today) <= 7;
+  const isNew = !member.imported && daysBetween(dayOf(member.since), today) <= 7;
 
   return (
     <>
@@ -61,16 +73,24 @@ export default async function MemberPage({ params, searchParams }: Props) {
         Clientes
       </Link>
 
-      {(receipt || sold) && (
+      {done && (
         <div className="notice" role="status">
           <span>
-            <strong>
-              {receipt ? `Cobrado: ${pesos(receipt.amountCents)}.` : sold && `${sold.plan}: ${sold.priceCents > sold.paidCents ? "queda por cobrar" : "sin costo"}.`}
-            </strong>{" "}
-            {standing.until && standing.state !== "expired" && `Al día hasta el ${shortDay(standing.until)}.`}
+            <strong>{done.paid ? `Cobrado: ${pesos(done.paid.amountCents)}.` : `${done.concept}: ${balance < 0 ? "queda por cobrar" : "se usó su fondo"}.`}</strong>{" "}
+            {[
+              query.entro && "Entrada marcada.",
+              done.kind === "sale" && standing.until && !byDay && standing.state !== "expired" && `Al día hasta el ${shortDay(standing.until)}.`,
+              balance > 0 && `Tiene ${pesos(balance)} en su fondo.`,
+              balance < 0 && `Debe ${pesos(-balance)}.`,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </span>
           <span className="group">
-            {receipt && write("receipt", "Enviar recibo por WhatsApp", { monto: pesos(receipt.amountCents), plan: receipt.plan }, "btn")}
+            {done.paid &&
+              (done.kind === "sale"
+                ? !byDay && write("receipt", "Enviar recibo por WhatsApp", { monto: pesos(done.paid.amountCents), plan: done.concept }, "btn")
+                : write("deposit", "Enviar recibo por WhatsApp", { monto: pesos(done.paid.amountCents) }, "btn"))}
             <Link className="btn text" href="/admin">
               Volver a Recepción
             </Link>
@@ -83,9 +103,9 @@ export default async function MemberPage({ params, searchParams }: Props) {
           <p className="soft number">Cliente {member.id}</p>
           <h1>{member.name}</h1>
           <p className="big" style={{ marginTop: 12 }}>
-            {member.archived ? "Archivado" : <StandingWords standing={standing} owed={member.owed} />}
+            {member.archived ? "Archivado" : <StandingWords standing={standing} balance={balance} />}
           </p>
-          {standing.until && !member.archived && (
+          {standing.until && !byDay && !member.archived && (
             <p className="soft">
               {standing.state === "expired" ? "Terminó" : "Hasta"} el {longDay(standing.until)} de {standing.until.slice(0, 4)}
             </p>
@@ -93,12 +113,14 @@ export default async function MemberPage({ params, searchParams }: Props) {
         </div>
         {!member.archived && (
           <div style={{ display: "grid", gap: 20, justifyItems: "start" }}>
-            <Plates days={daysLeft(standing)} tone={toneOf(standing.state)} />
+            {!byDay && standing.state !== "none" && <Plates days={daysLeft(standing)} tone={toneOf(standing.state)} />}
             <div className="group">
-              <Link className="btn" href={`/admin/clientes/${member.id}/cobrar`}>
-                {standing.state === "none" ? "Vender plan" : "Renovar"}
+              {/* Whoever pays by the day is charged on marking their entry, so that comes first. */}
+              {byDay && <EntryButton id={member.id} main />}
+              <Link className={byDay ? "btn plain" : "btn"} href={`/admin/clientes/${member.id}/cobrar`}>
+                {byDay ? "Vender mensualidad" : standing.state === "none" ? "Vender plan" : "Renovar"}
               </Link>
-              <EntryButton id={member.id} />
+              {!byDay && <EntryButton id={member.id} />}
             </div>
           </div>
         )}
@@ -110,9 +132,18 @@ export default async function MemberPage({ params, searchParams }: Props) {
             <dt>Teléfono</dt>
             <dd className="number">{phone ? <a className="link" href={`tel:+${phone}`}>{showPhone(phone)}</a> : "No lo ha dado"}</dd>
           </div>
+          {member.shift && (
+            <div>
+              <dt>Tanda</dt>
+              <dd>{SHIFTS[member.shift]}</dd>
+            </div>
+          )}
           <div>
             <dt>Cliente desde</dt>
-            <dd>{shortDay(dayOf(member.since))}</dd>
+            <dd>
+              {member.imported && "Antes del "}
+              {shortDay(dayOf(member.since))}
+            </dd>
           </div>
           {member.birthday && (
             <div>
@@ -135,7 +166,7 @@ export default async function MemberPage({ params, searchParams }: Props) {
         </dl>
         <div className="group" style={{ marginTop: 18 }}>
           <Link className="btn plain" href={`/admin/clientes/${member.id}/editar`}>
-            Editar datos
+            {phone ? "Editar datos" : "Añadir teléfono"}
           </Link>
           {reminder ? write(reminder, "Avisar por WhatsApp") : isNew && write("welcome", "Enviar bienvenida")}
           {phone && member.whatsappOk && !reminder && !isNew && (
@@ -143,32 +174,53 @@ export default async function MemberPage({ params, searchParams }: Props) {
               Escribir por WhatsApp
             </a>
           )}
-          {!member.whatsappOk && <span className="soft">No ha aceptado avisos por WhatsApp.</span>}
+          {phone && !member.whatsappOk && <span className="soft">No ha aceptado avisos por WhatsApp.</span>}
         </div>
       </section>
 
       <div className="two">
         <section>
           <div className="section-head">
-            <h2>Membresías</h2>
+            <h2>Cuenta</h2>
+            <strong className={`number${balance < 0 ? " owes" : ""}`}>{balance > 0 ? `${pesos(balance)} en su fondo` : balance < 0 ? `Debe ${pesos(-balance)}` : "Al corriente"}</strong>
           </div>
-          {memberships.length === 0 ? (
-            <div className="empty">
-              <p>Todavía no ha comprado ningún plan.</p>
-            </div>
-          ) : (
-            <ul className="rows">
-              {memberships.map((m) => (
-                <MembershipRow key={m.id} membership={m} member={member} owner={owner} />
-              ))}
-            </ul>
-          )}
+          {!member.archived && <AccountForms memberId={member.id} owes={Math.max(0, -balance)} usual={usual} />}
+          <div style={{ marginTop: 20 }}>
+            {account.length === 0 ? (
+              <div className="empty">
+                <p>Todavía no tiene movimientos.</p>
+              </div>
+            ) : (
+              <ul className="rows">
+                {shown.map((m) => (
+                  <MovementRow key={`${m.kind}${m.id}`} movement={m} owner={owner} today={today} />
+                ))}
+              </ul>
+            )}
+            {shown.length < account.length && (
+              <div className="pages">
+                <Link className="btn text" href={`/admin/clientes/${member.id}?todo=1`} scroll={false}>
+                  Ver los {account.length} movimientos
+                </Link>
+              </div>
+            )}
+          </div>
         </section>
         <section>
           <div className="section-head">
             <h2>Asistencia</h2>
           </div>
           <Visits days={days} today={today} last={member.lastVisit} />
+          {memberships.length > 0 && (
+            <div style={{ marginTop: 34 }}>
+              <h2 style={{ marginBottom: 12 }}>Mensualidades</h2>
+              <ul className="rows">
+                {memberships.map((m) => (
+                  <MembershipRow key={m.id} membership={m} owner={owner} />
+                ))}
+              </ul>
+            </div>
+          )}
           {messages.length > 0 && (
             <div style={{ marginTop: 34 }}>
               <h2 style={{ marginBottom: 12 }}>Avisos por WhatsApp</h2>
@@ -188,77 +240,41 @@ export default async function MemberPage({ params, searchParams }: Props) {
           )}
         </section>
       </div>
-
-      <section className="section">
-        <div className="section-head">
-          <h2>Pagos</h2>
-        </div>
-        {payments.length === 0 ? (
-          <div className="empty">
-            <p>Todavía no ha pagado nada.</p>
-          </div>
-        ) : (
-          <ul className="rows">
-            {payments.map((payment) => (
-              <PaymentRow key={payment.id} payment={payment} owner={owner} />
-            ))}
-          </ul>
-        )}
-      </section>
     </>
   );
 }
 
-function MembershipRow({ membership: m, member, owner }: { membership: Membership; member: Member; owner: boolean }) {
-  const owed = m.priceCents - m.paidCents;
+function MembershipRow({ membership: m, owner }: { membership: Membership; owner: boolean }) {
   const row = (
     <>
       <span>
         <span className="name">{m.plan}</span>
-        <span className="detail number">
-          {span(m.startsOn, m.endsOn)}
-        </span>
-        {m.cancelledAt && <span className="detail">Anulada: {m.cancelReason}</span>}
+        <span className="detail number">{span(m.startsOn, m.endsOn)}</span>
+        {m.cancelReason && <span className="detail">Anulada: {m.cancelReason}</span>}
       </span>
-      <span className="end">
-        <span className={m.priceCents > 0 ? "amount" : "soft"}>{m.imported ? "De tu lista anterior" : m.priceCents > 0 ? pesos(m.priceCents) : "Sin costo"}</span>
-        {!m.cancelledAt && owed > 0 && (
-          <Link className="link owes number" href={`/admin/clientes/${member.id}/cobrar?deuda=${m.id}`}>
-            Cobrar {pesos(owed)}
-          </Link>
-        )}
-      </span>
+      <span className="soft">{m.imported && "De tu lista anterior"}</span>
     </>
   );
-  if (!owner || m.cancelledAt)
+  if (!owner || m.cancelReason)
     return (
       <li>
-        <div className={`row${m.cancelledAt ? " gone" : ""}`}>{row}</div>
+        <div className={`row${m.cancelReason ? " gone" : ""}`}>{row}</div>
       </li>
     );
   return (
     <li>
       <UnfoldRow
         label="Cambiar"
-        about={`la membresía del ${shortDay(m.startsOn)}`}
+        about={`la mensualidad del ${shortDay(m.startsOn)}`}
         more={
-          <>
-            <Form action={changeEnd}>
-              <input type="hidden" name="id" value={m.id} />
-              <div className="pair">
-                <Field label="Nueva fecha de vencimiento" name="endsOn" type="date" defaultValue={m.endsOn} min={m.startsOn} required />
-                <Field label="Motivo" name="reason" placeholder="Viaje, lesión, cortesía" autoComplete="off" required />
-              </div>
-              <Submit className="btn plain">Cambiar fecha</Submit>
-            </Form>
-            <Form action={undoSale}>
-              <input type="hidden" name="id" value={m.id} />
-              <Field label="Motivo para anular" name="reason" hint={m.paidCents > 0 ? `También se anulan sus pagos: ${pesos(m.paidCents)}.` : undefined} autoComplete="off" required />
-              <Submit className="btn danger" busy="Anulando…">
-                Anular membresía
-              </Submit>
-            </Form>
-          </>
+          <Form action={changeEnd}>
+            <input type="hidden" name="id" value={m.id} />
+            <div className="pair">
+              <Field label="Nueva fecha de vencimiento" name="endsOn" type="date" defaultValue={m.endsOn} min={m.startsOn} required />
+              <Field label="Motivo" name="reason" placeholder="Viaje, lesión, cortesía" autoComplete="off" required />
+            </div>
+            <Submit className="btn plain">Cambiar fecha</Submit>
+          </Form>
         }
       >
         {row}
@@ -267,41 +283,68 @@ function MembershipRow({ membership: m, member, owner }: { membership: Membershi
   );
 }
 
-function PaymentRow({ payment: p, owner }: { payment: Payment; owner: boolean }) {
+/** "efectivo, recibo 31. Cobró Rosa." */
+function howPaid({ kind, chargedCents, paid, balance, by, imported }: Movement): string {
+  if (imported) return "según tu lista de Excel";
+  if (!paid) return `${balance >= 0 ? "de su fondo" : "por cobrar"}. Anotó ${by}`;
+  const method = `${METHODS[paid.method].toLowerCase()}${paid.reference ? ` ${paid.reference}` : ""}`;
+  return `${kind === "sale" && paid.amountCents !== chargedCents ? `entregó ${pesos(paid.amountCents)}, ` : ""}${method}, recibo ${paid.receipt}. Cobró ${by}`;
+}
+
+function MovementRow({ movement: m, owner, today }: { movement: Movement; owner: boolean; today: Day }) {
+  const isMoney = m.kind === "payment";
+  const cents = isMoney ? (m.paid?.amountCents ?? 0) : m.chargedCents;
   const row = (
     <>
       <span>
-        <span className="number">{shortDay(p.day)}</span>
-        <span className="detail">
-          {p.plan}, {METHODS[p.method].toLowerCase()}
-          {p.reference && ` ${p.reference}`}. Recibo {p.id}. Cobró {p.receivedBy}.
+        <span className="name">{m.concept}</span>
+        <span className="detail number">
+          {briefDay(m.day, today)}, {howPaid(m)}
         </span>
-        {p.voided && (
+        {m.voided && (
           <span className="detail">
-            Anulado por {p.voided.by}: {p.voided.reason}
+            Anulado por {m.voided.by}: {m.voided.reason}.{m.kind === "sale" && m.paid && !m.paid.voided && ` Los ${pesos(m.paid.amountCents)} quedaron en su fondo.`}
           </span>
         )}
       </span>
-      <span className="amount">{pesos(p.amountCents)}</span>
+      <span className="end">
+        <span className="amount">
+          {isMoney || cents < 0 ? "+" : ""}
+          {pesos(Math.abs(cents))}
+        </span>
+        {m.balance !== 0 && <span className="detail number">{m.balance > 0 ? `Fondo ${pesos(m.balance)}` : `Debe ${pesos(-m.balance)}`}</span>}
+      </span>
     </>
   );
-  if (!owner || p.voided)
+  if (!owner || m.voided)
     return (
       <li>
-        <div className={`row${p.voided ? " gone" : ""}`}>{row}</div>
+        <div className={`row${m.voided ? " gone" : ""}`}>{row}</div>
       </li>
     );
   return (
     <li>
       <UnfoldRow
         label="Anular"
-        about={`el pago del ${shortDay(p.day)}`}
+        about={`${m.concept} del ${shortDay(m.day)}`}
         more={
-          <Form action={undoPayment}>
-            <input type="hidden" name="id" value={p.id} />
-            <Field label="Motivo" name="reason" hint="El pago queda tachado y deja de sumar en la caja." autoComplete="off" required />
+          <Form action={undo}>
+            <input type="hidden" name="kind" value={m.kind} />
+            <input type="hidden" name="id" value={m.id} />
+            {m.kind === "sale" && m.paid && (
+              <Choices
+                label={`¿Qué pasa con los ${pesos(m.paid.amountCents)}?`}
+                name="money"
+                defaultValue="back"
+                options={[
+                  { value: "back", label: "Se le devuelven" },
+                  { value: "keep", label: "Quedan en su fondo" },
+                ]}
+              />
+            )}
+            <Field label="Motivo" name="reason" hint="Queda tachado, con tu nombre y el motivo." autoComplete="off" required />
             <Submit className="btn danger" busy="Anulando…">
-              Anular pago
+              Anular
             </Submit>
           </Form>
         }

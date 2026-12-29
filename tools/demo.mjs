@@ -12,14 +12,6 @@ import { openLocalDatabase } from "./database.mjs";
 
 const NAMES = `Ana Pérez|Luis Gil|Rosa Núñez|Carlos Matos|Yokasta Reyes|José Ángel Peña|Laura Santos|Miguel Rosario|Paola Jiménez|Rafael Cruz|Carolina Mejía|Wilson Tavárez|Génesis Polanco|Héctor Báez|Natalia Vargas|Edwin Castillo|Marlenis Ortiz|Franklin Abreu|Daniela Guzmán|Ramón Familia|Yudelka Marte|Joel Encarnación|Patricia Lora|Starlin Féliz|Mariel Disla|Omar Contreras|Karina Almonte|Pedro Luis Sosa|Leidy Moreta|Víctor Hidalgo|Stephanie Rojas|Junior Valdez|Claudia Espinal|Ángel Montero|Dahiana Paulino|Kelvin Suero|Rosanna Beltré|Alexis Ventura|Nicole Tejada|Manuel de Jesús|Fiordaliza Cabral|Brayan Lantigua|Isabel Quezada|Randy Olivo|Gabriela Pimentel|Tomás Arias|Yamilet Frías|Darwin Corporán|Melissa Acosta|Freddy Liriano`.split("|");
 
-/** Made-up prices: the real ones are entered in Planes. */
-const PLANS = [
-  { name: "Mensual", price: 150_000, unit: "month", count: 1 },
-  { name: "Trimestral", price: 400_000, unit: "month", count: 3 },
-  { name: "Quincenal", price: 90_000, unit: "day", count: 15 },
-  { name: "Pase de un día", price: 20_000, unit: "day", count: 1 },
-];
-
 /** The same people every time, so two runs look alike. */
 let seed = 20261229;
 const random = () => ((seed = (seed * 48_271) % 2_147_483_647) - 1) / 2_147_483_646;
@@ -33,7 +25,12 @@ const addMonths = (day, n) => {
   const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
   return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
 };
-const end = (start, plan) => (plan.unit === "month" ? addMonths(start, plan.count) : add(start, plan.count - 1));
+const isSunday = (day) => new Date(at(day)).getUTCDay() === 0;
+/** Mornings, or the end of the afternoon, in the clock of the server. */
+const moment = (day, shift) => `${day}T${String(pick(shift === "am" ? [10, 10, 11, 12, 13] : [20, 21, 22, 22, 23])).padStart(2, "0")}:${10 + Math.floor(random() * 49)}:00Z`;
+
+/** Days of visits to make up. */
+const BACK = 112;
 
 /** @param {import("./database.mjs").Query} query */
 export async function fillWithDemo(query) {
@@ -43,60 +40,108 @@ export async function fillWithDemo(query) {
   const hash = await hashPassword(password);
 
   await query("begin");
-  const owner = (await query("insert into staff (name, username, password_hash, role) values ('Dueño de prueba', 'demo', $1, 'owner') on conflict (username) do update set password_hash = excluded.password_hash returning id", [hash])).rows[0].id;
-  const desk = (await query("insert into staff (name, username, password_hash, role, active) values ('Recepción de prueba', 'demo.recepcion', $1, 'desk', false) on conflict (username) do update set name = excluded.name returning id", [hash])).rows[0].id;
-  for (const plan of PLANS)
-    plan.id = (await query("insert into plans (name, price_cents, unit, count) values ($1, $2, $3, $4) on conflict do nothing returning id", [plan.name, plan.price, plan.unit, plan.count])).rows[0]?.id;
+  const hire = async (name, username, role, active) =>
+    (
+      await query(
+        "insert into staff (name, username, password_hash, role, active) values ($1, $2, $3, $4, $5) on conflict (username) do update set password_hash = excluded.password_hash returning id",
+        [name, username, hash, role, active],
+      )
+    ).rows[0].id;
+  const owner = await hire("Dueño de prueba", "demo", "owner", true);
+  const desk = await hire("Recepción de prueba", "demo.recepcion", "desk", false);
 
-  const visits = { member: [], day: [], at: [], state: [] };
+  /** The gym's real plans and prices, which come with the database. */
+  const plans = (await query("select id, name, price_cents as price, unit, count, joining from plans where active order by id")).rows;
+  const joining = plans.find((plan) => plan.joining);
+  const monthly = plans.find((plan) => plan.unit === "month" && !plan.joining);
+  const daily = plans.find((plan) => plan.unit === "day" && plan.count === 1);
+
+  const sales = [];
+  const payments = [];
+  const visits = [];
+  const items = [];
+  const sell = (member, plan, start, end, when) => {
+    const request = randomUUID();
+    sales.push([request, member, plan.id, plan.name, plan.price, plan.unit, start, end, Number(start.slice(8)), when, desk]);
+    return request;
+  };
+  const receive = (member, request, cents, method, day, when) =>
+    payments.push([request ?? randomUUID(), member, cents, method, day, when, random() < 0.7 ? desk : owner]);
+
   for (const [i, name] of NAMES.entries()) {
     const joined = add(today, -Math.floor(random() * 170) - 3);
-    const phone = i % 13 === 12 ? null : `180955501${String(i).padStart(2, "0")}`;
-    const birthday = i === 6 ? `1994${today.slice(4)}` : random() < 0.6 ? `${1970 + Math.floor(random() * 36)}-0${1 + Math.floor(random() * 9)}-1${Math.floor(random() * 9)}` : null;
+    const shift = random() < 0.4 ? "am" : "pm";
+    // Most people come by the day, and some have not left a phone yet, as in the real gym.
+    const kind = i % 17 === 16 ? null : random() < 0.45 ? "month" : "day";
+    const phone = random() < 0.3 ? null : `180955501${String(i).padStart(2, "0")}`;
+    const birthday = i === 6 ? `1994${today.slice(4)}` : random() < 0.5 ? `${1970 + Math.floor(random() * 36)}-0${1 + Math.floor(random() * 9)}-1${Math.floor(random() * 9)}` : null;
     const member = (
-      await query("insert into members (name, phone, whatsapp_ok_at, birthday, created_at, created_by) values ($1, $2, case when $3::boolean then now() end, $4, $5, $6) returning id", [
-        name, phone, phone !== null && random() < 0.86, birthday, `${joined}T15:00:00Z`, desk,
-      ])
+      await query(
+        `insert into members (name, phone, whatsapp_ok_at, shift, by_day, birthday, notes, created_at, created_by)
+         values ($1, $2, case when $3::boolean then now() end, $4, $5, $6, $7, $8, $9) returning id`,
+        [name, phone, phone !== null && random() < 0.86, shift, kind === "day", birthday, i % 11 === 3 ? "Lesión en la rodilla derecha" : null, `${joined}T15:00:00Z`, desk],
+      )
     ).rows[0].id;
-    if (i % 17 === 16) continue; // Registered, but never bought.
+    if (!kind) continue; // Registered, but never bought.
 
-    const plan = random() < 0.72 ? PLANS[0] : pick(PLANS.slice(1, 3));
-    const quits = random() < 0.2;
-    let start = joined;
-    while (start <= today) {
-      const until = end(start, plan);
-      const partial = random() < 0.05;
-      const membership = (
-        await query(
-          "insert into memberships (request_id, member_id, plan_id, plan_name, price_cents, starts_on, ends_on, anchor_day, created_at, created_by, unit) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id",
-          [randomUUID(), member, plan.id, plan.name, plan.price, start, until, Number(start.slice(8)), `${start}T14:00:00Z`, desk, plan.unit],
-        )
-      ).rows[0].id;
-      await query("insert into payments (request_id, member_id, membership_id, amount_cents, method, day, paid_at, received_by) values ($1, $2, $3, $4, $5, $6, $7, $8)", [
-        randomUUID(), member, membership, partial && until >= today ? plan.price / 2 : plan.price, pick(["cash", "cash", "transfer", "card"]), start, `${start}T1${Math.floor(random() * 8)}:${10 + Math.floor(random() * 49)}:00Z`, random() < 0.7 ? desk : owner,
-      ]);
-      if (quits && random() < 0.4) break;
-      start = plan.unit === "day" ? add(until, 1) : until;
-      if (random() < 0.15) start = add(start, Math.floor(random() * 6));
+    let last = today;
+    if (kind === "month") {
+      const quits = random() < 0.2;
+      let start = joined;
+      let plan = joining ?? monthly;
+      while (start <= today) {
+        last = addMonths(start, 1);
+        const when = `${start}T14:00:00Z`;
+        const request = sell(member, plan, start, last, when);
+        const short = random() < 0.08 && last >= today;
+        receive(member, request, short ? plan.price - 45_000 : plan.price, pick(["cash", "cash", "transfer", "card"]), start, when);
+        if (quits && random() < 0.4) break;
+        start = random() < 0.15 ? add(last, Math.floor(random() * 6)) : last;
+        plan = monthly;
+      }
     }
 
-    const eager = 0.25 + random() * 0.5;
-    const last = (await query("select max(ends_on)::text as day from memberships where member_id = $1", [member])).rows[0].day;
-    for (let day = joined > add(today, -112) ? joined : add(today, -112); day <= today && day <= last; day = add(day, 1)) {
-      const sunday = new Date(at(day)).getUTCDay() === 0;
-      if (sunday || random() > eager) continue;
-      const hour = pick([9, 10, 10, 11, 12, 13, 19, 20, 21, 22, 22, 23]);
-      const moment = `${day}T${String(hour).padStart(2, "0")}:${10 + Math.floor(random() * 49)}:00Z`;
-      if (Date.parse(moment) > Date.now()) continue;
-      visits.member.push(member);
-      visits.day.push(day);
-      visits.at.push(moment);
-      visits.state.push("active");
+    const eager = 0.2 + random() * 0.5;
+    /** Whoever leaves money in advance does it always. */
+    const ahead = kind === "day" && random() < 0.4;
+    let fund = 0;
+    for (let day = joined > add(today, -BACK) ? joined : add(today, -BACK); day <= today && day <= last; day = add(day, 1)) {
+      if (isSunday(day) || random() > eager) continue;
+      const when = moment(day, shift);
+      if (Date.parse(when) > Date.now()) continue;
+      visits.push([member, day, when, desk, kind === "day" ? "paid" : "active"]);
+      if (kind === "month") continue;
+      if (ahead && fund < daily.price) {
+        receive(member, null, 50_000, "cash", day, when);
+        fund += 50_000;
+      }
+      const request = sell(member, daily, day, day, when);
+      if (ahead) fund -= daily.price;
+      else if (day < add(today, -9) || random() < 0.93) receive(member, request, daily.price, "cash", day, when);
+      if (ahead && random() < 0.3 && fund >= 2_500) {
+        items.push([randomUUID(), member, "Agua", -2_500, day, when, desk]);
+        fund -= 2_500;
+      }
     }
   }
-  await query("insert into check_ins (member_id, day, at, by_staff, state) select m, d, a, $5, s from unnest($1::int[], $2::date[], $3::timestamptz[], $4::text[]) as v(m, d, a, s) order by a", [
-    visits.member, visits.day, visits.at, visits.state, desk,
-  ]);
+
+  /** Sends many rows in one trip. */
+  const save = async (sql, types, rows) => {
+    if (rows.length) await query(sql.replace("$rows", `unnest(${types.map((type, i) => `$${i + 1}::${type}[]`).join(", ")})`), types.map((_, i) => rows.map((row) => row[i])));
+  };
+  await save(
+    `insert into memberships (request_id, member_id, plan_id, plan_name, price_cents, unit, starts_on, ends_on, anchor_day, created_at, created_by)
+     select * from $rows as r (a, b, c, d, e, f, g, h, i, j, k) order by j`,
+    ["uuid", "int", "int", "text", "int", "text", "date", "date", "int", "timestamptz", "int"], sales,
+  );
+  await save(
+    `insert into payments (request_id, member_id, membership_id, amount_cents, method, day, paid_at, received_by)
+     select r.request, r.member, s.id, r.cents, r.method, r.day, r.at, r.staff
+     from $rows as r (request, member, cents, method, day, at, staff) left join memberships s on s.request_id = r.request order by r.at`,
+    ["uuid", "int", "int", "text", "date", "timestamptz", "int"], payments,
+  );
+  await save("insert into adjustments (request_id, member_id, concept, amount_cents, day, at, by_staff) select * from $rows as r (a, b, c, d, e, f, g) order by f", ["uuid", "int", "text", "int", "date", "timestamptz", "int"], items);
+  await save("insert into check_ins (member_id, day, at, by_staff, state) select * from $rows as r (a, b, c, d, e) order by c", ["int", "date", "timestamptz", "int", "text"], visits);
   await query("commit");
   return { username: "demo", password };
 }

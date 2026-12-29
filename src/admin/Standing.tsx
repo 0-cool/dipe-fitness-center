@@ -3,12 +3,17 @@ import { pesos } from "@/lib/money";
 import { toneOf } from "./tone";
 
 /** "Vence en 3 días, debe RD$500" */
-export const StandingWords = ({ standing, owed = 0 }: { standing: Standing; owed?: number }) => (
+export const StandingWords = ({ standing, balance = 0 }: { standing: Standing; balance?: number }) => (
   <span className="standing number" data-tone={toneOf(standing.state)}>
     {inWords(standing)}
-    {owed > 0 && (
+    {balance < 0 && (
       <>
-        , <span className="owes">debe {pesos(owed)}</span>
+        , <span className="owes">debe {pesos(-balance)}</span>
+      </>
+    )}
+    {balance > 0 && (
+      <>
+        , <span className="fund">{pesos(balance)} en su fondo</span>
       </>
     )}
   </span>

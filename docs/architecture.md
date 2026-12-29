@@ -55,12 +55,31 @@ lentos reciben todo el contenido.
   anterior. Renovar tarde empieza hoy.
 - **«Vencido» no se guarda en ningún sitio.** Se calcula al mirar, así nunca queda
   desactualizado.
+- **Cada cliente tiene una sola cuenta.** Suma lo que entregó y resta lo que
+  compró: días, mensualidades, un agua. Lo que sobra es su fondo; por debajo de
+  cero, su deuda. El saldo tampoco se guarda, se suma cada vez.
+- **Un pase por día no es una mensualidad corta.** Vale ese día y no dice nada de
+  mañana. Quien paga así no vence ni recibe avisos. Un cliente pasa solo de «por
+  mes» a «por día» si compra un día cuando su mes terminó hace más de 30, y vuelve
+  al comprar otra mensualidad.
+- **El botón de cobrar el día solo cobra el día.** Usa el fondo primero y pide lo
+  que falte. Una deuda vieja se muestra, pero se cobra aparte, en la ficha.
 - **El dinero son centavos enteros.** Nunca decimales.
 - **Los pagos no se editan ni se borran, solo se anulan.** Lo garantiza la propia
   base de datos, no solo la pantalla.
 - **Lo vendido se queda como se vendió.** Cambiar un plan no toca lo anterior.
 - **Pulsar dos veces cobra una.** Cada cobro lleva un número único que se genera al
   abrir la página.
+
+### El Excel del gimnasio
+
+`server/gym/sheet.ts` convierte las filas en clientes sin tocar la base de datos, y
+`server/gym/import.ts` los guarda, todos o ninguno. Encuentra las columnas por sus
+títulos, así que aguanta que alguien las mueva o añada otra.
+
+Al confirmar, el archivo se vuelve a leer desde cero: lo que se guarda nunca
+depende de lo que la pantalla decía. Deshacer borra solo a los clientes que nadie
+ha tocado. Quien ya pagó, entró o cambió algo se queda.
 
 ### Seguridad
 
@@ -95,11 +114,13 @@ recorra esa lista.
 
 | Tabla | Guarda |
 | --- | --- |
-| `members` | Nombre, teléfono, permiso de WhatsApp, cumpleaños, emergencia, notas |
+| `members` | Nombre, teléfono, tanda, permiso de WhatsApp, cumpleaños, emergencia, notas |
 | `plans` | Nombre, precio, duración |
-| `memberships` | Lo vendido: plan, precio y fechas tal como eran ese día |
-| `payments` | Monto, forma de pago, quién cobró, y si se anuló, quién y por qué |
-| `check_ins` | Cada entrada y cómo estaba el cliente al entrar |
+| `memberships` | Lo vendido, mensualidades y días: plan, precio y fechas tal como eran |
+| `payments` | Dinero recibido: monto, forma de pago, quién cobró, y si se anuló, quién y por qué |
+| `adjustments` | Lo que mueve la cuenta sin que entre dinero: consumos y saldos del Excel |
+| `check_ins` | Cada entrada y cómo estaba el cliente al entrar. Las del Excel no traen hora |
+| `imports` | Los archivos importados, para poder deshacerlos |
 | `messages` | Los avisos preparados |
 | `staff`, `sessions`, `login_attempts` | Cuentas, sesiones e intentos |
 | `settings`, `activity` | Mensajes editados y registro de cambios delicados |

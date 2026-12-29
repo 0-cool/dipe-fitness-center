@@ -34,6 +34,12 @@ export function addMonths(day: Day, months: number, anchor = dayOfMonth(day)): D
   return fromUtc(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(anchor, last)));
 }
 
+/** Every day of a month, given any day in it. */
+export function daysInMonth(day: Day): Day[] {
+  const first = `${day.slice(0, 7)}-01`;
+  return Array.from({ length: daysBetween(first, addMonths(first, 1)) }, (_, i) => addDays(first, i));
+}
+
 /** Someone born on 29 February has it on the 28th in ordinary years. */
 export function isBirthday(born: Day, day: Day): boolean {
   const [, month, date] = born.split("-");
@@ -50,6 +56,9 @@ const format = (options: Intl.DateTimeFormatOptions) => {
 export const shortDay = format({ day: "numeric", month: "short", year: "numeric" });
 /** "29 dic" */
 export const dayAndMonth = format({ day: "numeric", month: "short" });
+
+/** "29 dic", or with its year when it is not this one. */
+export const briefDay = (day: Day, today: Day) => (day.slice(0, 4) === today.slice(0, 4) ? dayAndMonth(day) : shortDay(day));
 
 /** "27 nov al 27 dic 2026", or with both years when they differ. */
 export const span = (from: Day, to: Day) => `${from.slice(0, 4) === to.slice(0, 4) ? dayAndMonth(from) : shortDay(from)} al ${shortDay(to)}`;

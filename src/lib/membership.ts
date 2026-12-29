@@ -16,6 +16,9 @@ export function lastDay(start: Day, { unit, count }: Length, anchor = dayOfMonth
   return addDays(start, unit === "week" ? count * 7 : count - 1);
 }
 
+/** One day at a time: paid on arrival, and over when the gym closes. */
+export const isDayPass = ({ unit, count }: Length) => unit === "day" && count === 1;
+
 /** What someone has already paid for: where it ends, and how a renewal should follow it. */
 export type Run = { endsOn: Day; unit: Unit; anchor: number };
 
@@ -38,7 +41,11 @@ export const anchorFor = (start: Day, previous: Run | null) => (previous && rene
 /** What to pass on to the renewal. Only monthly plans have a day of the month to keep. */
 export const anchorAfter = (unit: Unit, anchor: number, endsOn: Day) => (unit === "month" ? anchor : dayOfMonth(renewsOn({ endsOn, unit })));
 
-export type State = "active" | "soon" | "today" | "expired" | "upcoming" | "none";
+/**
+ * "paid" has a pass for today only; "daily" pays by the day and has none yet.
+ * The rest are about memberships that run for weeks or months.
+ */
+export type State = "active" | "soon" | "today" | "paid" | "daily" | "expired" | "upcoming" | "none";
 export type Standing = { state: State; until: Day | null; days: number };
 
 /**
@@ -53,7 +60,7 @@ export function standing(from: Day | null, until: Day | null, today: Day, soon =
   return { state: days === 0 ? "today" : days <= soon ? "soon" : "active", until, days };
 }
 
-export const mayTrain = ({ state }: Standing) => state === "active" || state === "soon" || state === "today";
+export const mayTrain = ({ state }: Pick<Standing, "state">) => state === "active" || state === "soon" || state === "today" || state === "paid";
 
 const days = (n: number) => (n === 1 ? "1 día" : `${n} días`);
 
@@ -70,8 +77,12 @@ export function inWords({ state, days: n }: Standing): string {
       return n === 1 ? "Venció ayer" : `Vencida hace ${days(n)}`;
     case "upcoming":
       return n === 1 ? "Empieza mañana" : `Empieza en ${days(n)}`;
+    case "paid":
+      return "Tiene pase para hoy";
+    case "daily":
+      return "Paga por día";
     case "none":
-      return "Sin membresía";
+      return "Sin plan";
   }
 }
 

@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The local database loads files of its own. The real site never uses it.
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Room for the gym's spreadsheet when it is imported. Its own list weighs 270 KB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   headers: async () => [
     { source: "/:path*", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }] },
     {

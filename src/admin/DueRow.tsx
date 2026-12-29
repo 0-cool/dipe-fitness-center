@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { dayAndMonth, dayOf } from "@/lib/dates";
 import { whatsappLink } from "@/lib/phone";
+import { SHIFTS } from "@/lib/shifts";
 import { compose, reminderKind, type Due, type Templates } from "@/server/gym/messages";
 import { StandingWords } from "./Standing";
 import { WhatsApp } from "./WhatsApp";
@@ -17,14 +18,16 @@ export function DueRow({ member, texts }: { member: Due; texts: Templates }) {
             {member.name}
           </Link>
           <br />
-          <StandingWords standing={member.standing} owed={member.owed} />
+          <StandingWords standing={member.standing} balance={member.balance} />
           <span className="detail">
-            {member.reminded ? `Avisado el ${dayAndMonth(dayOf(member.reminded))}` : member.plan}
+            {[member.shift && `Tanda de la ${SHIFTS[member.shift].toLowerCase()}`, member.reminded && `Avisado el ${dayAndMonth(dayOf(member.reminded))}`].filter(Boolean).join(". ") || member.plan}
           </span>
         </span>
         <span className="act">
           {!member.phone ? (
-            <span className="detail">Sin teléfono</span>
+            <Link className="btn text faint" href={`/admin/clientes/${member.id}/editar`}>
+              Añadir teléfono<span className="sr-only"> de {member.name}</span>
+            </Link>
           ) : !member.whatsappOk ? (
             <span className="detail">No acepta avisos</span>
           ) : (

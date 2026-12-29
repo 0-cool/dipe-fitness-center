@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { showPhone } from "@/lib/phone";
+import { SHIFTS, type Shift } from "@/lib/shifts";
 import { answer, enter, type Reply } from "@/server/auth/session";
 import { addMember, archiveMember, editMember, samePhone, type MemberInput } from "@/server/gym/members";
 import { Rule } from "@/server/gym/rule";
@@ -17,7 +18,8 @@ function readMember(form: FormData, today: string): MemberInput {
   if (whatsappOk && !phone) throw new Rule("Para enviarle avisos hace falta su teléfono.", "phone");
   const birthday = f.day("birthday");
   if (birthday && (birthday > today || birthday < "1900-01-01")) throw new Rule("Revisa la fecha de nacimiento.", "birthday");
-  return { name, phone, whatsappOk, birthday, emergencyContact: f.optional("emergency"), notes: f.long("notes") };
+  const shift = f.raw("shift") ? f.one("shift", Object.keys(SHIFTS) as Shift[]) : null;
+  return { name, phone, whatsappOk, shift, birthday, emergencyContact: f.optional("emergency"), notes: f.long("notes") };
 }
 
 /** Families share phones, so a repeated one is worth a question, not a refusal. */

@@ -9,13 +9,14 @@ import { SESSION_DAYS, staffFor } from "./accounts";
 
 const COOKIE = "dipe_sesion";
 
-export type Shift = { db: Database; sql: Sql; staff: Staff; today: Day };
+/** Someone at work: who they are, the database and the day it is. */
+export type Desk = { db: Database; sql: Sql; staff: Staff; today: Day };
 
 /**
  * Who is asking. Every page and every action starts here: anyone without a
  * session is sent to the sign-in page before a single row is read.
  */
-export const enter = cache(async (): Promise<Shift> => {
+export const enter = cache(async (): Promise<Desk> => {
   const key = await sessionKey();
   if (!key) redirect("/admin/entrar");
   const db = await database().catch((error) => {
@@ -28,10 +29,10 @@ export const enter = cache(async (): Promise<Shift> => {
 });
 
 /** The same, for pages only the owner may see. */
-export async function enterAsOwner(): Promise<Shift> {
-  const shift = await enter();
-  if (shift.staff.role !== "owner") redirect("/admin");
-  return shift;
+export async function enterAsOwner(): Promise<Desk> {
+  const desk = await enter();
+  if (desk.staff.role !== "owner") redirect("/admin");
+  return desk;
 }
 
 export const sessionKey = async () => (await cookies()).get(COOKIE)?.value;
@@ -64,7 +65,7 @@ export async function answer(work: () => Promise<Reply | void>): Promise<Reply> 
     return (await work()) ?? null;
   } catch (error) {
     unstable_rethrow(error);
-    if (error instanceof Rule) return { error: error.message, field: error.field };
+    if (error instanceof Rule) return { error: error.message, field: error.field, confirm: error.confirm };
     console.error(error);
     return { error: "No se pudo guardar. Revisa la conexión y prueba otra vez." };
   }

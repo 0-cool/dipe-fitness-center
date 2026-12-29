@@ -1,9 +1,10 @@
-import { inWords } from "@/lib/membership";
+import { inWords, mayTrain } from "@/lib/membership";
 import { toneOf, type Tone } from "@/admin/tone";
 import { enter } from "@/server/auth/session";
 import { listMembers } from "@/server/gym/members";
 
-export type Found = { id: number; name: string; standing: string; tone: Tone };
+/** `ready` may walk in. The rest have to pay or renew first. */
+export type Found = { id: number; name: string; standing: string; tone: Tone; ready: boolean };
 
 /** Finds clients while the front desk types. */
 export async function GET(request: Request) {
@@ -11,6 +12,6 @@ export async function GET(request: Request) {
   const text = new URL(request.url).searchParams.get("q")?.trim().slice(0, 80) ?? "";
   if (!text) return Response.json([]);
   const { rows } = await listMembers(sql, { text, limit: 8 }, today);
-  const found: Found[] = rows.map(({ id, name, standing }) => ({ id, name, standing: inWords(standing), tone: toneOf(standing.state) }));
+  const found: Found[] = rows.map(({ id, name, standing }) => ({ id, name, standing: inWords(standing), tone: toneOf(standing.state), ready: mayTrain(standing) }));
   return Response.json(found, { headers: { "Cache-Control": "private, no-store" } });
 }

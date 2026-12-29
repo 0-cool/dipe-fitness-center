@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { addMonths, dayOf, isDay, shortDay, span, timeOf, today } from "@/lib/dates";
 import { inWords, lastDay, mayTrain, nextStart, standing, type Unit } from "@/lib/membership";
 import { pesos, toCents, toField } from "@/lib/money";
-import { showPhone, toPhone, whatsappLink } from "@/lib/phone";
+import { findPhone, showPhone, toPhone, whatsappLink } from "@/lib/phone";
 import { DEFAULT_TEMPLATES, fill, unknownBlanks } from "@/lib/templates";
-import { standingFrom } from "@/server/gym/standing";
+import { standingFrom as standingWith, type Period } from "@/server/gym/standing";
 
 describe("days", () => {
   it("counts days by the clock of Santo Domingo, not the server's", () => {
@@ -69,7 +69,7 @@ describe("memberships", () => {
     expect(words("2026-12-28")).toBe("Venció ayer");
     expect(words("2026-12-19")).toBe("Vencida hace 10 días");
     expect(words("2027-02-01", "2027-01-01")).toBe("Empieza en 3 días");
-    expect(inWords(standing(null, null, "2026-12-29"))).toBe("Sin membresía");
+    expect(inWords(standing(null, null, "2026-12-29"))).toBe("Sin plan");
     expect(mayTrain(at("2026-12-29"))).toBe(true);
     expect(mayTrain(at("2026-12-28"))).toBe(false);
     expect(mayTrain(at("2027-02-01", "2027-01-01"))).toBe(false);
@@ -77,11 +77,24 @@ describe("memberships", () => {
 
   it("adds up memberships that follow one another, but not across a gap", () => {
     const now = "2026-12-29";
+    const standingFrom = (periods: Period[], day: string) => standingWith(periods, { byDay: false, dayPaid: false }, day);
     expect(standingFrom([], now).state).toBe("none");
     expect(standingFrom([["2026-12-01", "2027-01-01"], ["2027-01-01", "2027-02-01"]], now).until).toBe("2027-02-01");
     expect(standingFrom([["2026-12-15", "2026-12-29"], ["2026-12-30", "2027-01-13"]], now).until).toBe("2027-01-13");
     expect(standingFrom([["2026-12-01", "2027-01-01"], ["2027-01-20", "2027-02-20"]], now).until).toBe("2027-01-01");
     expect(standingFrom([["2026-10-01", "2026-11-01"], ["2026-11-05", "2026-12-05"]], now)).toEqual({ state: "expired", until: "2026-12-05", days: 24 });
+  });
+
+  it("counts a day pass only today, and only for whoever has nothing running", () => {
+    const now = "2026-12-29";
+    const running: Period[] = [["2026-12-01", "2027-01-01"]];
+    const over: Period[] = [["2026-10-01", "2026-11-01"]];
+    const next: Period[] = [["2027-01-04", "2027-02-04"]];
+    const state = (periods: Period[], byDay: boolean, dayPaid: boolean) => standingWith(periods, { byDay, dayPaid }, now).state;
+    expect([state([], true, false), state([], true, true), state(over, false, true), state(over, true, false), state(over, false, false)]).toEqual(["daily", "paid", "paid", "daily", "expired"]);
+    expect([state(running, true, true), state(next, true, true), state(next, true, false)]).toEqual(["soon", "paid", "upcoming"]);
+    expect(standingWith(over, { byDay: false, dayPaid: true }, now)).toEqual({ state: "paid", until: now, days: 0 });
+    expect(["paid", "daily", "upcoming"].map((s) => mayTrain({ state: s as "paid" }))).toEqual([true, false, false]);
   });
 });
 
@@ -97,6 +110,7 @@ describe("money and phones", () => {
     expect(["829-909-3106", "(829) 909 3106", "1 829 909 3106", "+1 829 909 3106"].map(toPhone)).toEqual(Array(4).fill("18299093106"));
     expect(toPhone("+34 612 345 678")).toBe("34612345678");
     for (const wrong of ["909-3106", "", "612 345 678", "+123"]) expect(toPhone(wrong)).toBeNull();
+    expect(["809-555-0101 / 829-555-0102", "8095550101 y 8295550102", "tel. (809) 555 0101 (mamá)", "80955501018295550102", "no tiene"].map(findPhone)).toEqual(["18095550101", "18095550101", "18095550101", null, null]);
     expect(showPhone("18299093106")).toBe("829-909-3106");
     expect(whatsappLink("18299093106", "Hola, ¿qué tal?")).toBe("https://wa.me/18299093106?text=Hola%2C%20%C2%BFqu%C3%A9%20tal%3F");
   });
@@ -104,7 +118,7 @@ describe("money and phones", () => {
 
 describe("messages", () => {
   it("fills in what it knows and leaves no holes", () => {
-    expect(fill(DEFAULT_TEMPLATES.soon, { nombre: "Ana", fecha: "3 ene 2027", cuando: "en 5 días" })).toContain("Hola, Ana. Tu membresía en DIPE vence el 3 ene 2027 (en 5 días).");
+    expect(fill(DEFAULT_TEMPLATES.soon, { nombre: "Ana", fecha: "3 ene 2027", cuando: "en 5 días" })).toContain("Hola, Ana. Tu mensualidad en DIPE vence el 3 ene 2027 (en 5 días).");
     expect(fill("Hola, {nombre}. Hasta {fecha}.", { nombre: "Ana" })).toBe("Hola, Ana. Hasta.");
     expect(fill("{constructor}{toString}ok", {})).toBe("ok");
   });

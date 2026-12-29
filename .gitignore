@@ -23,6 +23,11 @@
 # local database
 /.data
 
+# the gym's own lists: real people's data never goes into the repository
+*.xlsx
+*.csv
+!/tests/support/lista.xlsx
+
 # netlify
 /.netlify
 

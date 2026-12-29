@@ -20,7 +20,7 @@ const OWNER = [
 
 export function Nav({ role, name }: { role: Role; name: string }) {
   const path = usePathname();
-  const here = (href: string) => (href === "/admin" ? path === href || path === "/admin/asistencia" : path === href || path.startsWith(`${href}/`));
+  const here = (href: string) => (href === "/admin" ? path === href || path.startsWith("/admin/asistencia") : path === href || path.startsWith(`${href}/`));
   const link = (href: string, label: string) => (
     <Link key={href} href={href} prefetch={false} aria-current={here(href) ? "page" : undefined}>
       {label}
