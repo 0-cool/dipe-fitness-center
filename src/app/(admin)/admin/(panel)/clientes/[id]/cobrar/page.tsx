@@ -7,7 +7,7 @@ import { mayTrain } from "@/lib/membership";
 import { enter } from "@/server/auth/session";
 import { justCame } from "@/server/gym/check-ins";
 import { membershipsOf, runningUntil } from "@/server/gym/memberships";
-import { dayPlan, listPlans, monthPlan, type Plan } from "@/server/gym/plans";
+import { dayPlan, joiningPlan, listPlans, monthPlan, type Plan } from "@/server/gym/plans";
 
 export const metadata: Metadata = { title: "Cobrar" };
 
@@ -29,7 +29,7 @@ export default async function Charge({ params, searchParams }: Props) {
   const last = memberships.find((m) => !m.cancelReason);
   const isNew = !last && !member.imported;
   const again = plans.find((p) => !p.joining && p.name === last?.plan) ?? monthPlan(plans);
-  const first = query.plan === "dia" ? dayPlan(plans) : isNew ? (query.nuevo ? null : (plans.find((p) => p.joining) ?? again)) : again;
+  const first = query.plan === "dia" ? dayPlan(plans) : isNew ? (query.nuevo ? null : (joiningPlan(plans) ?? again)) : again;
   const order = (p: Plan) => (p.joining === isNew ? 0 : 1);
 
   return (

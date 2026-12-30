@@ -27,7 +27,7 @@ tools/                    Órdenes para la terminal.
 
 ## La web
 
-**La imagen depende de un solo número.** El cabezal va de 0 a 7. La cámara, las
+**La imagen depende de un solo número.** El cabezal va de 0 a 8. La cámara, las
 luces, los discos y el magnesio salen de él, y por eso volver atrás es la película
 al revés y cada escena tiene un principio y un final exactos.
 
@@ -41,6 +41,12 @@ integradas y baja la resolución mientras la cámara se mueve; al parar, dibuja 
 
 **Las palabras son HTML primero.** Buscadores, lectores de pantalla y teléfonos
 lentos reciben todo el contenido.
+
+**Los precios son lo único que la web toma de la base de datos.** La portada se
+dibuja al publicar y se guarda; al guardar un plan en la administración se vuelve
+a dibujar. Así una visita nunca espera por la base de datos. Si esta falta o no
+responde, `server/gym/prices.ts` usa los importes de `content/gym.ts` y lo intenta
+de nuevo a los cinco minutos.
 
 ## La administración
 

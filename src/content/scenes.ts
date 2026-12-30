@@ -38,16 +38,21 @@ export const SCENES = [
     text: "La barra pesa lo mismo todos los días. El que cambia eres tú.",
   },
   {
+    id: "comunidad",
+    name: "Comunidad",
+    title: "El de al lado\ntambién empezó\nde cero.",
+    text: "Mira cómo entrena la gente de DIPE.",
+  },
+  {
     id: "nutricion",
     name: "Nutrición y suplementos",
     title: "Los discos\npequeños\ntambién\ncuentan.",
     text: "Lo que comes suma igual que lo que levantas. Te asesoramos en nutrición y suplementos según tu meta.",
   },
   {
-    id: "comunidad",
-    name: "Comunidad",
-    title: "El de al lado\ntambién empezó\nde cero.",
-    text: "Mira cómo entrena la gente de DIPE.",
+    id: "precios",
+    name: "Precios",
+    title: "Pesa la barra,\nno el precio.",
   },
   {
     id: "visitanos",
@@ -62,4 +67,8 @@ export const SCENES = [
   },
 ] as const satisfies readonly SceneCopy[];
 
-export const WHATSAPP_MESSAGE = "Hola, vi la página de DIPE y quiero empezar a entrenar.";
+/** What WhatsApp opens with, ready to send. */
+export const WHATSAPP = {
+  start: "Hola, vi la página de DIPE y quiero empezar a entrenar.",
+  prices: "Hola, vi los precios en la página de DIPE y tengo una pregunta.",
+};

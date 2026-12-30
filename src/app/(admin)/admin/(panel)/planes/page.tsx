@@ -6,12 +6,14 @@ import { lengthInWords } from "@/lib/membership";
 import { pesos, toField } from "@/lib/money";
 import { enterAsOwner } from "@/server/auth/session";
 import { listPlans, type Plan } from "@/server/gym/plans";
+import { plansOnSite } from "@/server/gym/prices";
 
 export const metadata: Metadata = { title: "Planes" };
 
 export default async function Plans() {
   const { sql } = await enterAsOwner();
   const plans = await listPlans(sql, { active: false });
+  const onSite = new Set(plansOnSite(plans).map(({ plan }) => plan.id));
   return (
     <>
       <div className="head">
@@ -47,7 +49,7 @@ export default async function Plans() {
                     <span>
                       <span className={plan.active ? "name" : "name soft"}>{plan.name}</span>
                       <span className="detail">
-                        {[lengthInWords(plan), plan.joining && "Para quien se inscribe", !plan.active && "Ya no se vende"].filter(Boolean).join(". ")}
+                        {[lengthInWords(plan), plan.joining && "Para quien se inscribe", onSite.has(plan.id) && "Su precio sale en la web", !plan.active && "Ya no se vende"].filter(Boolean).join(". ")}
                       </span>
                     </span>
                     <span className="amount">{pesos(plan.priceCents)}</span>

@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SCENES } from "@/content/scenes";
 import { CUT_SECONDS, Director } from "@/film/director";
 import { commandFor, SwipeReader, WheelReader } from "@/film/gestures";
 import { LOAD, poundsAt } from "@/film/load";
 import { Pace } from "@/film/pace";
+import { SHOTS } from "@/film/set/shots";
 import { playCurve, playCurveInverse, Track } from "@/film/timeline";
 
 const play = (d: Director, from: number, seconds: number, fps = 60) => {
@@ -155,10 +158,15 @@ describe("pace", () => {
   });
 });
 
-describe("the load", () => {
-  it("goes from the empty bar to four plates a side", () => {
-    expect(Array.from({ length: 8 }, (_, i) => poundsAt(i))).toEqual([45, 135, 225, 315, 385, 395, 400, 405]);
-    expect(LOAD.every((l) => l.scene >= 1 && l.scene <= 7)).toBe(true);
+describe("the scenes", () => {
+  it("take the bar from empty to four plates a side", () => {
+    expect(SCENES.map((_, i) => poundsAt(i))).toEqual([45, 135, 225, 315, 365, 385, 395, 400, 405]);
+  });
+
+  it("each have a shot, a plate and a still picture of both shapes", () => {
+    expect(SHOTS).toHaveLength(SCENES.length);
+    expect([...new Set(LOAD.map((l) => l.scene))]).toEqual(SCENES.slice(1).map((_, i) => i + 1));
+    for (const { id } of SCENES) for (const shape of ["wide", "tall"]) expect(existsSync(`public/film/${id}-${shape}.webp`), `${id}-${shape}`).toBe(true);
   });
 });
 

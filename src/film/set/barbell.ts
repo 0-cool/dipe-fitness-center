@@ -251,9 +251,8 @@ export function createBarbell(tex: Textures, mat: Materials): Barbell {
     for (const item of loaded) {
       const cut = item.scene - 1;
       const u = p >= item.scene ? 1 : p <= cut ? 0 : playCurveInverse(p - cut);
-      const late = item.lb === 10 ? 0.1 : 0;
-      const s = beat(u, LEAVE + late, LAND + late);
-      const after = Math.max(0, (u - LAND - late) * 2.1);
+      const s = beat(u, LEAVE, LAND);
+      const after = Math.max(0, (u - LAND) * 2.1);
       const recoil = s >= 1 && u < 1 ? 0.0035 * Math.exp(-after * 22) * Math.abs(Math.sin(after * 42)) : 0;
       const away = TRAVEL * (1 - s) ** 1.25;
       for (const { holder, spin, side } of item.pair) {
@@ -269,7 +268,7 @@ export function createBarbell(tex: Textures, mat: Materials): Barbell {
     load,
     impacts: loaded.map((l) => ({
       scene: l.scene,
-      at: LAND + (l.lb === 10 ? 0.1 : 0),
+      at: LAND,
       x: l.rest - l.thick / 2,
       radius: "clamp" in l ? 0.04 : SPEC[l.lb].radius,
     })),

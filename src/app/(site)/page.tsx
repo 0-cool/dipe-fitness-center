@@ -1,7 +1,9 @@
 import { clock, GYM, instagramUrl, whatsappUrl } from "@/content/gym";
-import { SCENES, WHATSAPP_MESSAGE, type SceneCopy } from "@/content/scenes";
+import { SCENES, WHATSAPP, type SceneCopy } from "@/content/scenes";
 import { Film, type FilmScene } from "@/film/Film";
 import { typeLoad } from "@/film/load";
+import { pesos } from "@/lib/money";
+import { sitePrices, type Price } from "@/server/gym/prices";
 
 type Id = (typeof SCENES)[number]["id"];
 
@@ -10,21 +12,26 @@ const PLACE: Record<Id, FilmScene["place"]> = {
   gimnasio: "left",
   entrenamiento: "left",
   disciplina: "left",
-  nutricion: "right",
   comunidad: "left",
+  nutricion: "right",
+  precios: "left",
   visitanos: "left",
   empieza: "center",
 };
 
-const whatsapp = whatsappUrl(WHATSAPP_MESSAGE);
+const whatsapp = whatsappUrl(WHATSAPP.start);
 
-export default function Home() {
+export default async function Home() {
+  const prices = await sitePrices();
   return (
     <>
       {/* Runs before the first paint, so the page never flashes as a stack of scenes. */}
       <script dangerouslySetInnerHTML={{ __html: "document.documentElement.dataset.film=''" }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-      <Film scenes={SCENES.map((scene, i) => ({ id: scene.id, name: scene.name, place: PLACE[scene.id], words: <Words scene={scene} index={i} /> }))} header={<Header />} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(prices)) }} />
+      <Film
+        scenes={SCENES.map((scene, i) => ({ id: scene.id, name: scene.name, place: PLACE[scene.id], words: <Words scene={scene} index={i} prices={prices} /> }))}
+        header={<Header />}
+      />
     </>
   );
 }
@@ -37,6 +44,7 @@ function Header() {
         <img src="brand/dipe-logo-white.svg" width={720} height={302} alt={`${GYM.name}, ir al inicio`} fetchPriority="high" />
       </a>
       <nav aria-label="Accesos directos">
+        <a href="#precios">Precios</a>
         <a href="#visitanos">
           Horario<span className="optional">&nbsp;y ubicación</span>
         </a>
@@ -46,7 +54,7 @@ function Header() {
   );
 }
 
-function Words({ scene, index }: { scene: SceneCopy & { id: Id }; index: number }) {
+function Words({ scene, index, prices }: { scene: SceneCopy & { id: Id }; index: number; prices: Price[] }) {
   const { weight, width } = typeLoad(index);
   const Title = index === 0 ? "h1" : "h2";
   return (
@@ -63,6 +71,7 @@ function Words({ scene, index }: { scene: SceneCopy & { id: Id }; index: number 
           </a>
         </div>
       )}
+      {scene.id === "precios" && <Prices prices={prices} />}
       {scene.id === "visitanos" && <Visit />}
       {scene.id === "empieza" && (
         <div className="film-actions">
@@ -74,6 +83,29 @@ function Words({ scene, index }: { scene: SceneCopy & { id: Id }; index: number 
           </a>
         </div>
       )}
+    </>
+  );
+}
+
+function Prices({ prices }: { prices: Price[] }) {
+  return (
+    <>
+      <dl className="prices">
+        {prices.map(({ name, cents }) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>
+              <small>RD$</small>
+              {pesos(cents).slice(3)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="film-actions">
+        <a className="quiet" href={whatsappUrl(WHATSAPP.prices)}>
+          Preguntar por WhatsApp
+        </a>
+      </div>
     </>
   );
 }
@@ -112,7 +144,7 @@ function Visit() {
 }
 
 /** What search engines and map apps read. */
-const structuredData = {
+const structuredData = (prices: Price[]) => ({
   "@context": "https://schema.org",
   "@type": "ExerciseGym",
   name: GYM.name,
@@ -124,4 +156,5 @@ const structuredData = {
   openingHoursSpecification: GYM.hours.flatMap(({ days, open }) =>
     open.map(([opens, closes]) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: days, opens, closes })),
   ),
-};
+  makesOffer: prices.map(({ name, cents }) => ({ "@type": "Offer", name, price: cents / 100, priceCurrency: "DOP" })),
+});

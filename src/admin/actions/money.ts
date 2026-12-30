@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { UNITS, type Unit } from "@/lib/membership";
 import { pesos } from "@/lib/money";
@@ -13,6 +13,12 @@ import { Rule } from "@/server/gym/rule";
 import { read } from "../read";
 
 const methods = Object.keys(METHODS) as Method[];
+
+/** The public site shows prices too, and keeps its page until told otherwise. */
+const plansChanged = () => {
+  revalidatePath("/");
+  refresh();
+};
 
 export async function sellPlan(_: Reply, form: FormData): Promise<Reply> {
   return answer(async () => {
@@ -110,7 +116,7 @@ export async function storePlan(_: Reply, form: FormData): Promise<Reply> {
     const id = f.raw("id") ? f.id("id") : null;
     const unit = f.one("unit", Object.keys(UNITS) as Unit[]);
     await savePlan(db, staff, id, { name, priceCents: f.cents("price", { zero: true }), count, unit, joining: f.flag("joining") });
-    refresh();
+    plansChanged();
     return { ok: id ? "Plan guardado." : `${name} ya está a la venta.` };
   });
 }
@@ -120,6 +126,6 @@ export async function setPlanOnSale(_: Reply, form: FormData): Promise<Reply> {
     const { db, staff } = await enter();
     const f = read(form);
     await setPlanActive(db, staff, f.id("id"), f.one("active", ["yes", "no"]) === "yes");
-    refresh();
+    plansChanged();
   });
 }

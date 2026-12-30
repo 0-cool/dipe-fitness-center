@@ -82,16 +82,22 @@ export const SHOTS: Shot[] = [
     light: { pool: 12, spread: 1.7, key: [2.3, 2.35, 0.75, 30], shine: 0.7, turn: 90, tubes: [0, 0, 0, 0], dawn: 0, others: 0, exposure: 1.15, gloss: 0.5, night: 0.3, step: 0 },
   },
   {
+    // Comunidad. From above: every bar has its own light.
+    wide: { look: [0.3, 0.4, -2.6], around: -18, above: 52, distance: 9.4, lens: 40, shift: [0.12, 0], blur: 0, shade: [0.75, 0, 0] },
+    tall: { look: [0, 0.4, -2.4], around: -14, above: 56, distance: 11.5, lens: 50, shift: [0, 0.16], blur: 0, shade: [0, 0, 0.7] },
+    light: { pool: 17, spread: 1.75, key: [0, 3, 2, 0], shine: 0.5, turn: 0, tubes: [0, 0, 0, 0], dawn: 0, others: 1, exposure: 1.2, gloss: 0.4, night: 0, step: 0 },
+  },
+  {
     // Nutrición y suplementos. The small plates, close.
     wide: { look: [-0.9, 1.29, 0], around: -52, above: 21, distance: 1.05, lens: 27, shift: [-0.265, 0], blur: 2.2, shade: [0, 0.75, 0] },
     tall: { look: [-0.9, 1.29, 0], around: -52, above: 21, distance: 1.2, lens: 33, shift: [0, 0.25], blur: 2.2, shade: [0, 0, 0.92] },
     light: { pool: 18, spread: 1.7, key: [-2.1, 2.2, -1.1, 30], shine: 1, turn: -40, tubes: [0.15, 0.15, 0.15, 0.15], dawn: 0, others: 0, exposure: 1.2, gloss: 0.5, night: 0.4, step: 0 },
   },
   {
-    // Comunidad. From above: every bar has its own light.
-    wide: { look: [0.3, 0.4, -2.6], around: -18, above: 52, distance: 9.4, lens: 40, shift: [0.12, 0], blur: 0, shade: [0.75, 0, 0] },
-    tall: { look: [0, 0.4, -2.4], around: -14, above: 56, distance: 11.5, lens: 50, shift: [0, 0.16], blur: 0, shade: [0, 0, 0.7] },
-    light: { pool: 17, spread: 1.75, key: [0, 3, 2, 0], shine: 0.5, turn: 0, tubes: [0, 0, 0, 0], dawn: 0, others: 1, exposure: 1.2, gloss: 0.4, night: 0, step: 0 },
+    // Precios. The bar from the side: every plate is a step down, and the sleeve points at the words.
+    wide: { look: [-0.876, 1.28, 0], around: -3, above: 1, distance: 1.28, lens: 27, shift: [0.27, 0.01], blur: 1.5, shade: [0.45, 0, 0] },
+    tall: { look: [-0.895, 1.28, 0], around: -3, above: 1, distance: 1.7, lens: 38, shift: [0, 0.225], blur: 1.5, shade: [0, 0, 0.9] },
+    light: { pool: 32, spread: 1.7, key: [-1.1, 2.95, 0.1, 13], shine: 1.3, turn: 90, tubes: [0, 0, 0, 0], dawn: 0, others: 0, exposure: 1.2, gloss: 0.5, night: 0.4, step: 0 },
   },
   {
     // Visítanos. Before sunrise, looking out through the fence.

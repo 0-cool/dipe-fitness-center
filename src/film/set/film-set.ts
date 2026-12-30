@@ -232,7 +232,7 @@ export async function createFilmSet(canvas: HTMLCanvasElement, options: { qualit
     STATIONS.forEach(([x, z], i) => {
       // Lamps over the other racks come on one after another, nearest first.
       const order = i / STATIONS.length;
-      const on = cut === 4 ? strike(beat(u, 0.3 + order * 0.42, 0.52 + order * 0.42)) : 1;
+      const on = cut === 3 ? strike(beat(u, 0.3 + order * 0.42, 0.52 + order * 0.42)) : 1;
       shared.uPools.value[i + 1].set(x, z, 1.75, others * 14 * on);
     });
     // Leaving the first scene, the long lamps strike one by one instead of fading up.
@@ -259,7 +259,8 @@ export async function createFilmSet(canvas: HTMLCanvasElement, options: { qualit
       m.envMapRotation.y = turn;
     }
     for (const m of materials.far) m.envMapIntensity = shine * Math.min(1, others * 0.8 + dawn * 0.3);
-    stations.visible = others > 0.004 || dawn > 0.02;
+    // Coming from the scene before, the camera starts among them. They stay out of its way until their lamps strike.
+    stations.visible = (others > 0.004 || dawn > 0.02) && !(cut === 3 && u < 0.3);
     const height = lens.height(atRest);
     dust.set(seconds, 0.35 + keyLevel * 0.05, height / (2 * Math.tan(rad(lensAngle) / 2)), { focus, blur, disc: height * 0.045 });
 
@@ -291,7 +292,7 @@ export async function createFilmSet(canvas: HTMLCanvasElement, options: { qualit
   stations.visible = true;
   await renderer.compileAsync(scene, camera);
   resize(64, 36, 1, 0.5);
-  for (const scenePosition of [1, 5, 6, SHOTS.length - 1]) {
+  for (const scenePosition of [1, 4, 7, SHOTS.length - 1]) {
     render(scenePosition, { opening: 0, swayX: 0, swayY: 0, cutSeconds: 1, atRest: scenePosition === 1 });
     await breathe();
   }

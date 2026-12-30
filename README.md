@@ -2,7 +2,7 @@
 
 La web pública del gimnasio y su área administrativa, en un solo proyecto.
 
-- **La web**, en `/`: una película de ocho escenas sobre una barra que se va
+- **La web**, en `/`: una película de nueve escenas sobre una barra que se va
   cargando. Se recorre con el scroll y termina con 405 libras y nadie debajo:
   *Solo faltas tú.*
 - **La administración**, en `/admin`: clientes, mensualidades, pagos por día,
@@ -68,13 +68,21 @@ los cambios de `netlify/database/migrations` por su cuenta.
 
 ## Los precios
 
-Vienen puestos y se cambian en `/admin/planes`, sin tocar código:
+Vienen puestos y se cambian en `/admin/planes`, sin tocar código. Tres de ellos
+salen también en la web, que se actualiza sola al guardar:
 
-| Plan | Precio |
-| --- | --- |
-| Inscripción y primer mes | RD$1,100 |
-| Mensualidad | RD$950 |
-| Pase por día | RD$100 |
+| Plan | Precio | En la web se llama |
+| --- | --- | --- |
+| Inscripción y primer mes | RD$1,100 | Inscripción |
+| Mensualidad | RD$950 | Mensualidad |
+| Pase por día | RD$100 | Pago por día |
+
+Si hay varios del mismo tipo, la web muestra el primero que se creó: añadir una
+oferta no cambia el precio de la portada. Un plan que deja de venderse desaparece
+de ella. En `/admin/planes` se ve cuáles son públicos.
+
+Mientras no haya base de datos, o si no responde, la web muestra los importes
+escritos en `src/content/gym.ts`.
 
 ## Traer el Excel del gimnasio
 
@@ -136,14 +144,15 @@ cuándo y por qué.
 
 | Para cambiar | Edita |
 | --- | --- |
-| Dirección, teléfono, WhatsApp, horario, Instagram | `src/content/gym.ts` |
+| Dirección, teléfono, WhatsApp, horario, Instagram, nombres de los precios | `src/content/gym.ts` |
 | Las palabras de cada escena | `src/content/scenes.ts` |
 | Cámara, luz y enfoque de cada escena | `src/film/set/shots.ts` |
 | Qué discos se ponen, y cuándo | `src/film/load.ts` |
 | Colores | `src/app/globals.css` |
 | Logo | reemplaza `public/brand/dipe-logo-white.svg` |
 
-Los precios y los mensajes de WhatsApp se cambian desde `/admin`. Si cambias algo en `src/film/set`, vuelve a tomar las fotos fijas con
+Los precios y los mensajes de WhatsApp se cambian desde `/admin`. Si cambias algo
+en `src/film/set` o el orden de las escenas, vuelve a tomar las fotos fijas con
 `npm run stills` (instrucciones al principio de `tools/stills.mjs`).
 
 ## Lo que falta del gimnasio
@@ -154,6 +163,8 @@ Los precios y los mensajes de WhatsApp se cambian desde `/admin`. Si cambias alg
 2. **Un símbolo cuadrado** para la pestaña del navegador y el icono del teléfono.
 3. **Confirmar** el horario, la dirección y que el 829-909-3106 es el WhatsApp.
    Salen de Instagram y de Google Maps.
+4. **Confirmar** si los RD$1,100 de la inscripción incluyen el primer mes. La
+   administración la vende así; la web solo dice «Inscripción».
 
 ## Licencias
 

@@ -7,10 +7,10 @@ export const LOAD = [
   { lb: 45, scene: 2 },
   { lb: 45, scene: 3 },
   { lb: 25, scene: 4 },
-  { lb: 10, scene: 4 },
-  { lb: 5, scene: 5 },
-  { lb: 2.5, scene: 6 },
-  { lb: 2.5, scene: 7, clamp: true },
+  { lb: 10, scene: 5 },
+  { lb: 5, scene: 6 },
+  { lb: 2.5, scene: 7 },
+  { lb: 2.5, scene: 8, clamp: true },
 ] as const;
 
 const BAR_LB = 45;

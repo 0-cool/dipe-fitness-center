@@ -110,6 +110,45 @@
   text-decoration-color: var(--white);
 }
 
+/* As wide as the headline, and in the lightest type there is: what weighs is the bar. */
+.film #precios .film-words {
+  width: fit-content;
+}
+
+.prices {
+  margin-top: clamp(14px, 2.4vh, 26px);
+}
+
+.prices > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.prices dt {
+  color: var(--gray-1);
+  font-size: clamp(1.125rem, 1.6vw, 1.625rem);
+}
+
+.prices dd {
+  font-size: clamp(2.5rem, min(5.4vw, 8.8vh), 6rem);
+  font-weight: 300;
+  font-stretch: 110%;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.prices small {
+  margin-right: 0.16em;
+  font-size: 0.42em;
+  letter-spacing: 0;
+}
+
+.film #precios .film-actions {
+  margin-top: clamp(6px, 1.8vh, 18px);
+}
+
 .visit {
   display: flex;
   flex-wrap: wrap;
@@ -229,6 +268,14 @@ html[data-film] .film-stills {
   display: block;
 }
 
+/* Cut to fit the window, a still can lose the dark edges the film keeps under the header and the controls. */
+.film-stills::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(0 0 0 / 0.6), transparent 18%, transparent 80%, rgb(0 0 0 / 0.45));
+}
+
 .film-stills picture {
   opacity: 0;
   transition: opacity 0.5s linear;
@@ -244,6 +291,19 @@ html[data-film] .film-stills {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Like subtitles: over the lit parts of the picture, letters carry their own dark. */
+html[data-film] .film-words,
+html[data-film] .film-header nav {
+  text-shadow:
+    0 0 3px rgb(0 0 0 / 0.6),
+    0 0 9px rgb(0 0 0 / 0.75),
+    0 0 20px rgb(0 0 0 / 0.75);
+}
+
+html[data-film] .cta {
+  text-shadow: none;
 }
 
 /* Header over the picture; the logo travels from the title to the corner. */
@@ -393,6 +453,7 @@ html[data-film] .film #nutricion h2 {
 }
 
 html[data-film] .film #comunidad h2,
+html[data-film] .film #precios h2,
 html[data-film] .film #visitanos h2 {
   font-size: clamp(1.95rem, min(4.7vw, 8.6vh), 5rem);
 }
@@ -589,8 +650,17 @@ html[data-film]:has(#nl-badge-frame) .load-steps {
   html[data-film] .film #disciplina h2,
   html[data-film] .film #comunidad h2,
   html[data-film] .film #nutricion h2,
+  html[data-film] .film #precios h2,
   html[data-film] .film #visitanos h2 {
     font-size: clamp(1.85rem, min(8.6vw, 5.2vh), 4rem);
+  }
+
+  .prices dt {
+    font-size: clamp(1.125rem, 2.7vw, 1.625rem);
+  }
+
+  .prices dd {
+    font-size: clamp(2.25rem, min(12.4vw, 6vh), 5rem);
   }
 
   html[data-film] .film #empieza {
@@ -602,8 +672,18 @@ html[data-film]:has(#nl-badge-frame) .load-steps {
   }
 
   .film #empieza .film-actions {
-    gap: 6px 30px;
+    gap: 8px 30px;
     margin-top: 18px;
+  }
+
+  /* It lands on the lit floor, sometimes on the foot of the rack. */
+  .film #empieza .quiet {
+    padding-inline: 18px;
+    background: rgb(0 0 0 / 0.6);
+  }
+
+  .hours dt {
+    color: var(--white);
   }
 
   .optional {
@@ -648,7 +728,13 @@ html[data-film]:has(#nl-badge-frame) .load-steps {
   }
 
   html[data-film]:has(#nl-badge-frame) .film [data-scene] {
-    padding-bottom: calc(196px + env(safe-area-inset-bottom));
+    padding-bottom: calc(180px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-height: 800px) {
+  html[data-film]:has(#nl-badge-frame) .film #empieza p {
+    display: none;
   }
 }
 
@@ -691,9 +777,36 @@ html[data-film]:has(#nl-badge-frame) .load-steps {
   html[data-film] .film [data-place="center"] {
     padding-bottom: calc(122px + env(safe-area-inset-bottom));
   }
+
+  html[data-film]:has(#nl-badge-frame) .film [data-scene] {
+    padding-bottom: calc(170px + env(safe-area-inset-bottom));
+  }
+
+  html[data-film]:has(#nl-badge-frame) .film #inicio {
+    padding-top: 53vh;
+  }
+
+  html[data-film]:has(#nl-badge-frame) .film #empieza {
+    padding-top: 42vh;
+  }
+}
+
+/* Three shortcuts next to the logo. */
+@media (max-width: 389px) {
+  .film-header nav {
+    gap: 12px;
+  }
 }
 
 @media (max-width: 359px) {
+  .film {
+    --logo-ratio: 0.4;
+  }
+
+  .film-header nav a {
+    font-size: 0.875rem;
+  }
+
   .hours {
     grid-template-columns: 1fr;
     gap: 0;
@@ -702,6 +815,15 @@ html[data-film]:has(#nl-badge-frame) .load-steps {
 
   .hours dd {
     margin-bottom: 6px;
+  }
+}
+
+/* ---------- Short windows, like a laptop's with its browser bars ---------- */
+
+@media (max-height: 700px) and (min-aspect-ratio: 1/1) {
+  .prices dd {
+    font-size: clamp(2rem, 7.6vh, 3.4rem);
+    line-height: 1.05;
   }
 }
 
@@ -748,6 +870,14 @@ html[data-film]:has(#nl-badge-frame) .load-steps {
     min-height: 44px;
   }
 
+  .prices {
+    margin-top: 8px;
+  }
+
+  .film #precios .film-actions {
+    margin-top: 0;
+  }
+
   .visit {
     gap: 8px 40px;
     margin-top: 10px;
@@ -771,6 +901,11 @@ html[data-film]:has(#nl-badge-frame) .load-steps {
     font-weight: 420;
   }
 
+  html[data-film] .load {
+    grid-template-columns: auto auto 1fr;
+    gap: 0 24px;
+  }
+
   .load-weight span {
     display: none;
   }
@@ -778,6 +913,23 @@ html[data-film]:has(#nl-badge-frame) .load-steps {
   .load-sleeve a,
   .load-steps button {
     height: 44px;
+  }
+
+  .load-sleeve a {
+    width: 28px;
+  }
+}
+
+/* No room for the badge and the arrows: swiping and the plates do the same. */
+@media (max-height: 520px) and (max-width: 800px) and (min-aspect-ratio: 1/1) {
+  html[data-film]:has(#nl-badge-frame) .load-steps {
+    display: none;
+  }
+}
+
+@media (max-height: 340px) and (min-aspect-ratio: 1/1) {
+  .film #inicio p {
+    display: none;
   }
 }
 

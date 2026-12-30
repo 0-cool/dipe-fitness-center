@@ -14,7 +14,7 @@ const archivo = localFont({
 
 const title = `${GYM.name} | Gimnasio en ${GYM.city}`;
 const description =
-  "Gimnasio en Santo Domingo: entrenamiento personalizado y asesoría en nutrición y suplementos. Abrimos de lunes a viernes desde las 5:00 a.m.";
+  "Gimnasio en Santo Domingo. Precios, horario y ubicación. Entrenamiento personalizado, nutrición y suplementos. Abrimos de lunes a viernes desde las 5:00 a.m.";
 
 const site = siteUrl();
 

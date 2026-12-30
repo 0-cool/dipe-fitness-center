@@ -18,10 +18,16 @@ export const listPlans = async (sql: Sql, { active }: { active: boolean }) =>
       order by active desc, joining desc, array_position(array['month', 'week', 'day'], unit), count, price_cents, id`
   ).map(toPlan);
 
-/** What a single day costs, if the gym sells days. */
-export const dayPlan = (plans: Plan[]) => plans.find((plan) => plan.active && isDayPass(plan)) ?? null;
+/** The usual plan of a kind is the first one the gym had. The ones it adds later are offers and exceptions. */
+const usual = (plans: Plan[], kind: (plan: Plan) => boolean) =>
+  plans.filter((plan) => plan.active && kind(plan)).reduce<Plan | null>((first, plan) => (first && first.id < plan.id ? first : plan), null);
+
+/** What people pay to sign up. */
+export const joiningPlan = (plans: Plan[]) => usual(plans, (plan) => plan.joining);
 /** The month most people renew. */
-export const monthPlan = (plans: Plan[]) => plans.find((plan) => plan.active && !plan.joining && plan.unit === "month" && plan.count === 1) ?? null;
+export const monthPlan = (plans: Plan[]) => usual(plans, (plan) => !plan.joining && plan.unit === "month" && plan.count === 1);
+/** What a single day costs, if the gym sells days. */
+export const dayPlan = (plans: Plan[]) => usual(plans, isDayPass);
 
 const taken = (error: unknown) => (error as { constraint?: string }).constraint === "plans_name";
 

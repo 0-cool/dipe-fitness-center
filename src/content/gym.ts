@@ -21,6 +21,15 @@ export const GYM = {
     { label: "Sábado", days: ["Saturday"], open: [["07:00", "12:00"]] },
     { label: "Domingo", days: ["Sunday"], open: [] },
   ],
+  /**
+   * What the site calls each price. The amounts come from the plans in the
+   * admin (src/server/gym/prices.ts); these are for when it cannot ask.
+   */
+  prices: [
+    { kind: "joining", name: "Inscripción", pesos: 1100 },
+    { kind: "month", name: "Mensualidad", pesos: 950 },
+    { kind: "day", name: "Pago por día", pesos: 100 },
+  ],
 } as const;
 
 export const instagramUrl = `https://www.instagram.com/${GYM.instagram}/`;
