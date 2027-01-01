@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type RefObject } from "react";
 import type { Found } from "@/app/(admin)/admin/buscar/route";
 import { chargeDay, markEntry, notePhone, takeBackDay, type Outcome } from "./actions/desk";
+import { attempt, type Failed } from "./attempt";
+import { findClients } from "./find";
 import { Check, Field, Form, Submit } from "./Form";
 import { Plates } from "./Plates";
 
@@ -45,12 +47,8 @@ export function CheckIn() {
       return null;
     }
     try {
-      const response = await fetch(`/admin/buscar?q=${encodeURIComponent(query)}`);
-      // The session ended: the server answered with the sign-in page.
-      if (response.redirected) return void location.reload(), null;
-      if (!response.ok) throw new Error(String(response.status));
-      const people = (await response.json()) as Found[];
-      if (mine !== turn.current) return null;
+      const people = await findClients(query);
+      if (!people || mine !== turn.current) return null;
       setFound(people);
       setAt(-1);
       return people;
@@ -71,10 +69,10 @@ export function CheckIn() {
     timer.current = setTimeout(() => void search(value), 160);
   };
 
-  const run = (work: () => Promise<Outcome | { error: string }>) => {
+  const run = (work: () => Promise<Outcome | Failed>) => {
     if (busy) return;
     start(async () => {
-      const result = await work();
+      const result = await attempt(work);
       if ("error" in result) return setNote({ text: result.error, wrong: true });
       setNote(null);
       setOutcome(result);
@@ -94,7 +92,7 @@ export function CheckIn() {
   const takeBack = (sale: number) => {
     if (busy) return;
     start(async () => {
-      const result = await takeBackDay(sale);
+      const result = await attempt(() => takeBackDay(sale));
       if ("error" in result) return setNote({ text: result.error, wrong: true });
       setOutcome(null);
       setNote({ text: "Deshecho: se quitaron el cobro y la entrada.", wrong: false });

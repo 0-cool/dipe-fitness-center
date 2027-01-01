@@ -1,5 +1,5 @@
 import { toCsv } from "@/lib/csv";
-import { dayOfMonth, daysInMonth, isDay, type Day } from "@/lib/dates";
+import { dayOfMonth, daysInMonth, isDay, timeOf, type Day } from "@/lib/dates";
 import { inWords } from "@/lib/membership";
 import { showPhone } from "@/lib/phone";
 import { SHIFTS } from "@/lib/shifts";
@@ -7,6 +7,7 @@ import { enterAsOwner } from "@/server/auth/session";
 import { visitsInMonth } from "@/server/gym/check-ins";
 import { listMembers } from "@/server/gym/members";
 import { METHODS, paymentsBetween } from "@/server/gym/payments";
+import { itemsBetween } from "@/server/gym/sales";
 
 /** The gym's own data, to keep a copy or work on it in Excel. Only for the owner. */
 export async function GET(request: Request, { params }: { params: Promise<{ que: string }> }) {
@@ -24,13 +25,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ que:
     ]);
   }
 
-  if (que === "pagos") {
+  if (que === "pagos" || que === "ventas") {
     const [from, to] = [query.get("desde"), query.get("hasta")];
     if (!isDay(from) || !isDay(to)) return new Response("Faltan las fechas.", { status: 400 });
-    const payments = await paymentsBetween(sql, from, to);
-    return file(from === to ? `pagos-${from}` : `pagos-${from}-a-${to}`, [
+    const name = from === to ? `${que}-${from}` : `${que}-${from}-a-${to}`;
+    if (que === "ventas")
+      return file(name, [
+        ["Fecha", "Hora", "Artículo", "Cantidad", "Precio (RD$)", "Total (RD$)", "Forma de pago", "A la cuenta de", "Vendió", "Anulada"],
+        ...(await itemsBetween(sql, from, to)).map((i) => [
+          i.day, timeOf(i.soldAt), i.name, i.quantity, i.priceCents / 100, (i.quantity * i.priceCents) / 100, i.method && METHODS[i.method], i.member, i.soldBy, i.voidReason,
+        ]),
+      ]);
+    return file(name, [
       ["Recibo", "Fecha", "Número", "Cliente", "Concepto", "Monto (RD$)", "Forma de pago", "Referencia", "Cobró", "Anulado"],
-      ...payments.map((p) => [p.id, p.day, p.memberId, p.member, p.concept, p.amountCents / 100, METHODS[p.method], p.reference, p.receivedBy, p.voided && p.voided.reason]),
+      ...(await paymentsBetween(sql, from, to)).map((p) => [
+        // Only payments have a receipt.
+        p.kind === "payment" ? p.id : null, p.day, p.memberId, p.member, p.concept, p.amountCents / 100, METHODS[p.method], p.reference, p.receivedBy, p.voided && p.voided.reason,
+      ]),
     ]);
   }
 

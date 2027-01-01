@@ -17,11 +17,13 @@ import { showPhone, whatsappLink } from "@/lib/phone";
 import { SHIFTS } from "@/lib/shifts";
 import { KINDS, type Kind } from "@/lib/templates";
 import { enter } from "@/server/auth/session";
-import { movementsOf, usualConcepts, type Movement } from "@/server/gym/account";
+import { movementsOf, type Movement } from "@/server/gym/account";
 import { visitDays } from "@/server/gym/check-ins";
 import { membershipsOf, type Membership } from "@/server/gym/memberships";
 import { compose, messagesOf, reminderKind, templates } from "@/server/gym/messages";
 import { METHODS } from "@/server/gym/payments";
+import { listProducts } from "@/server/gym/products";
+import { writtenBefore } from "@/server/gym/sales";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -35,13 +37,14 @@ export default async function MemberPage({ params, searchParams }: Props) {
   const desk = await enter();
   const { sql, staff, today } = desk;
   const member = await memberFrom(params, desk);
-  const [memberships, movements, days, texts, messages, usual, query] = await Promise.all([
+  const [memberships, movements, days, texts, messages, products, before, query] = await Promise.all([
     membershipsOf(sql, member.id),
     movementsOf(sql, member.id),
     visitDays(sql, member.id, addDays(today, -7 * WEEKS)),
     templates(sql),
     messagesOf(sql, member.id),
-    usualConcepts(sql),
+    listProducts(sql, { active: true }),
+    writtenBefore(sql),
     searchParams,
   ]);
   const owner = staff.role === "owner";
@@ -184,7 +187,7 @@ export default async function MemberPage({ params, searchParams }: Props) {
             <h2>Cuenta</h2>
             <strong className={`number${balance < 0 ? " owes" : ""}`}>{balance > 0 ? `${pesos(balance)} en su fondo` : balance < 0 ? `Debe ${pesos(-balance)}` : "Al corriente"}</strong>
           </div>
-          {!member.archived && <AccountForms memberId={member.id} owes={Math.max(0, -balance)} usual={usual} />}
+          {!member.archived && <AccountForms memberId={member.id} owes={Math.max(0, -balance)} products={products} before={before} />}
           <div style={{ marginTop: 20 }}>
             {account.length === 0 ? (
               <div className="empty">

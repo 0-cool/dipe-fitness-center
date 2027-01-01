@@ -1,7 +1,6 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { unstable_rethrow } from "next/navigation";
 import { timeOf } from "@/lib/dates";
 import { inWords, mayTrain } from "@/lib/membership";
 import { pesos } from "@/lib/money";
@@ -14,7 +13,8 @@ import { missing, sellDay, undoDay } from "@/server/gym/memberships";
 import { logMessage } from "@/server/gym/messages";
 import { dayPlan, listPlans, monthPlan } from "@/server/gym/plans";
 import { Rule } from "@/server/gym/rule";
-import { read } from "../read";
+import { attempt, type Failed } from "../attempt";
+import { broken, isUuid, read } from "../read";
 import { daysLeft, toneOf, type Tone } from "../tone";
 
 export type Outcome = {
@@ -38,19 +38,6 @@ export type Outcome = {
   undo: number | null;
   askPhone: boolean;
 };
-type Failed = { error: string };
-
-/** Runs something the front desk asked for, and says what went wrong in words. */
-async function attempt<T>(work: () => Promise<T>): Promise<T | Failed> {
-  try {
-    return await work();
-  } catch (error) {
-    unstable_rethrow(error);
-    if (error instanceof Rule) return { error: error.message };
-    console.error(error);
-    return { error: "No se pudo guardar. Revisa la conexión y prueba otra vez." };
-  }
-}
 
 const idFrom = (value: number) => {
   if (!Number.isInteger(value) || value < 1) throw new Rule("Ese cliente no existe.");
@@ -113,7 +100,7 @@ export async function markEntry(memberId: number, force: boolean): Promise<Outco
 export async function chargeDay(memberId: number, requestId: string, owe: boolean): Promise<Outcome | Failed> {
   return attempt(async () => {
     const desk = await enter();
-    if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Rule("Falta un dato. Recarga la página y prueba otra vez.");
+    if (!isUuid(requestId)) throw broken();
     const sold = await sellDay(desk.db, desk.staff, { requestId, memberId: idFrom(memberId), owe: owe === true }, desk.today);
     refresh();
     const first = sold.paidCents > 0 ? `Cobrado: ${pesos(sold.paidCents)}. Entrada marcada.` : owe && sold.entry.balance < 0 ? "Entrada marcada. El día quedó por cobrar." : "Día descontado de su fondo. Entrada marcada.";

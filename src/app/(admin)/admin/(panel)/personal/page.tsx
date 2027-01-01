@@ -73,8 +73,8 @@ export default async function Team() {
               defaultValue="desk"
               width="220px"
               options={[
-                { value: "desk", label: "Atender recepción", detail: "Clientes, entradas, cobros y la caja del día" },
-                { value: "owner", label: "Todo, como dueño", detail: "También precios, anulaciones, ingresos y personal" },
+                { value: "desk", label: "Atender recepción", detail: "Clientes, entradas, ventas, cobros y la caja del día" },
+                { value: "owner", label: "Todo, como dueño", detail: "También precios, productos, anulaciones, ingresos y personal" },
               ]}
             />
             <Submit>Crear usuario</Submit>

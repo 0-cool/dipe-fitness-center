@@ -6,8 +6,8 @@ La web pública del gimnasio y su área administrativa, en un solo proyecto.
   cargando. Se recorre con el scroll y termina con 405 libras y nadie debajo:
   *Solo faltas tú.*
 - **La administración**, en `/admin`: clientes, mensualidades, pagos por día,
-  entradas, caja, vencimientos y avisos por WhatsApp. Ninguna página enlaza con
-  ella: se entra escribiendo la dirección.
+  entradas, ventas de bebidas y ropa, caja, vencimientos y avisos por WhatsApp.
+  Ninguna página enlaza con ella: se entra escribiendo la dirección.
 
 Hecho con Next.js, TypeScript, three.js y PostgreSQL. Cómo está organizado y por
 qué: [docs/architecture.md](docs/architecture.md).
@@ -84,6 +84,25 @@ de ella. En `/admin/planes` se ve cuáles son públicos.
 Mientras no haya base de datos, o si no responde, la web muestra los importes
 escritos en `src/content/gym.ts`.
 
+## Vender bebidas, ropa y otros
+
+En `/admin/ventas` hay dos formas de vender, y se pueden juntar en una misma venta:
+
+- **Productos**, para lo que siempre cuesta lo mismo, como el agua. El dueño los
+  crea una vez, con su nombre y su precio, y se venden con un toque. Dos toques
+  son dos aguas.
+- **Ropa y otros**, para lo que cambia de precio. Se escribe qué es y cuánto
+  cuesta en ese momento, por ejemplo «Licra deportiva roja» y 410. No queda como
+  producto.
+
+La venta se cierra al decir cómo se paga: efectivo, transferencia, tarjeta o a la
+cuenta de un cliente. En este último caso sale de su fondo, o queda debiendo, y no
+entra en la caja hasta que pague. «Anotar consumo», en la ficha del cliente, hace
+lo mismo.
+
+No se lleva inventario. «Ver el mes» dice cuánto se vendió de cada artículo y se
+descarga para Excel. Cambiar el precio de un producto no toca lo ya vendido.
+
 ## Traer el Excel del gimnasio
 
 En `/admin/clientes/importar` se sube el mismo archivo que el gimnasio ya usa, sin
@@ -122,14 +141,15 @@ por si quieres probar sin datos reales.
 | --- | --- | --- |
 | Marcar entradas, registrar y editar clientes | Sí | Sí |
 | Cobrar el día, vender, renovar, recibir dinero y anotar consumos | Sí | Sí |
-| Deshacer un día recién cobrado | 15 minutos, si lo cobró esa persona | Lo mismo, y después puede anularlo |
+| Vender bebidas, ropa y otros | Sí | Sí |
+| Deshacer un día o una venta que se acaba de cobrar | 15 minutos, si lo hizo esa persona | Lo mismo, y después puede anularlo |
 | Avisar por WhatsApp | Sí | Sí |
-| Ver la caja | Solo la de hoy | Cualquier día y mes |
+| Ver la caja y las ventas | Solo las de hoy | Cualquier día y mes |
 | Cambiar precios, fechas de vencimiento y anular | No | Sí, con motivo |
-| Planes, mensajes, personal, importar y descargar listas | No | Sí |
+| Planes, productos, mensajes, personal, importar y descargar listas | No | Sí |
 
-Los pagos nunca se borran ni se modifican. Se anulan, y queda escrito quién,
-cuándo y por qué.
+Los pagos y las ventas nunca se borran ni se modifican. Se anulan, y queda escrito
+quién, cuándo y por qué.
 
 ## Órdenes útiles
 

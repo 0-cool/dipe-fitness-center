@@ -6,11 +6,13 @@ import { useEffect, useRef } from "react";
 import { GYM } from "@/content/gym";
 import type { Role } from "@/server/gym/rule";
 
+/** A phone has room for four. Whoever is about to run out is already on the first screen, so that list waits under "Más". */
 const DAILY = [
-  { href: "/admin", name: "Recepción" },
-  { href: "/admin/clientes", name: "Clientes" },
-  { href: "/admin/vencimientos", name: "Vencimientos" },
-  { href: "/admin/caja", name: "Caja" },
+  { href: "/admin", name: "Recepción", tab: true },
+  { href: "/admin/clientes", name: "Clientes", tab: true },
+  { href: "/admin/vencimientos", name: "Vencimientos", tab: false },
+  { href: "/admin/ventas", name: "Ventas", tab: true },
+  { href: "/admin/caja", name: "Caja", tab: true },
 ];
 const OWNER = [
   { href: "/admin/planes", name: "Planes" },
@@ -26,7 +28,7 @@ export function Nav({ role, name }: { role: Role; name: string }) {
       {label}
     </Link>
   );
-  const rest = [...(role === "owner" ? OWNER : []), { href: "/admin/cuenta", name: "Mi cuenta" }];
+  const rest = [...DAILY.filter((s) => !s.tab), ...(role === "owner" ? OWNER : []), { href: "/admin/cuenta", name: "Mi cuenta" }];
 
   const more = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -44,7 +46,7 @@ export function Nav({ role, name }: { role: Role; name: string }) {
         <div className="who">{link("/admin/cuenta", name)}</div>
       </nav>
       <nav className="tabs" aria-label="Secciones">
-        {DAILY.map((s) => link(s.href, s.name === "Vencimientos" ? "Vencen" : s.name))}
+        {DAILY.filter((s) => s.tab).map((s) => link(s.href, s.name))}
         <details ref={more}>
           <summary data-here={rest.some((s) => here(s.href)) || undefined}>Más</summary>
           <div className="more">{rest.map((s) => link(s.href, s.name))}</div>

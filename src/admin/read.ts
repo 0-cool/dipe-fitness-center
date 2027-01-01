@@ -3,6 +3,11 @@ import { toCents } from "@/lib/money";
 import { toPhone } from "@/lib/phone";
 import { Rule } from "@/server/gym/rule";
 
+/** What is said when something the page fills in by itself is not there. */
+export const broken = () => new Rule("Falta un dato. Recarga la página y prueba otra vez.");
+
+export const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+
 /** Reads a form that anyone could have written by hand: nothing in it is trusted. */
 export function read(form: FormData) {
   const raw = (name: string) => {
@@ -25,7 +30,7 @@ export function read(form: FormData) {
     flag: (name: string) => raw(name) !== "",
     id(name: string) {
       const value = Number(raw(name));
-      if (!Number.isInteger(value) || value < 1 || value > 2 ** 31 - 1) throw new Rule("Falta un dato. Recarga la página y prueba otra vez.");
+      if (!Number.isInteger(value) || value < 1 || value > 2 ** 31 - 1) throw broken();
       return value;
     },
     day(name: string): Day | null {
@@ -51,7 +56,7 @@ export function read(form: FormData) {
     },
     uuid(name: string) {
       const value = raw(name);
-      if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) throw new Rule("Falta un dato. Recarga la página y prueba otra vez.");
+      if (!isUuid(value)) throw broken();
       return value;
     },
   };

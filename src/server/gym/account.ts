@@ -36,29 +36,6 @@ export async function receive(db: Database, staff: Staff, money: Received, today
   });
 }
 
-export type Taken = { requestId: string; memberId: number; concept: string; amountCents: number };
-
-/** Something taken on account, like a bottle of water. */
-export async function take(db: Database, staff: Staff, { requestId, memberId, amountCents, ...taken }: Taken, today: Day): Promise<number> {
-  const concept = taken.concept.trim().replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
-  if (concept.length < 2) throw new Rule("Escribe qué se llevó.", "concept");
-  return db.transaction(async (sql) => {
-    await holdMember(sql, memberId);
-    await sql`
-      insert into adjustments (request_id, member_id, concept, amount_cents, day, by_staff)
-      values (${requestId}, ${memberId}, ${concept}, ${-amountCents}, ${today}, ${staff.id}) on conflict (request_id) do nothing`;
-    return balanceOf(sql, memberId);
-  });
-}
-
-/** What people usually take, with its last price, so the desk types it once. */
-export const usualConcepts = (sql: Sql) =>
-  sql<{ concept: string; cents: number }>`
-    select concept, cents from (
-      select distinct on (lower(concept)) concept, -amount_cents as cents, id from adjustments
-      where amount_cents < 0 and not imported and voided_at is null order by lower(concept), id desc
-    ) latest order by id desc limit 12`;
-
 type Kind = "sale" | "payment" | "adjustment";
 export type Movement = {
   /** What to undo: the sale if there was one, or else the money or the item on its own. */
@@ -158,6 +135,11 @@ export async function undo(sql: Sql, staff: Staff, { kind, id }: { kind: Kind; i
     [undone] = await sql<{ member_id: number; what: string }>`
       update adjustments set voided_at = now(), voided_by = ${staff.id}, void_reason = ${reason}
       where id = ${id} and voided_at is null returning member_id, concept as what`;
+    // If it was sold at the counter, that sale is gone too.
+    if (undone)
+      await sql`
+        update sales set voided_at = now(), voided_by = ${staff.id}, void_reason = ${reason}
+        where request_id = (select request_id from adjustments where id = ${id}) and voided_at is null`;
   }
   if (!undone) throw new Rule("Eso ya estaba anulado.");
   await record(sql, staff, NAMES[kind], `${undone.what}${returned ? `, se devolvieron ${pesos(returned)}` : ""}. ${reason}`, undone.member_id);

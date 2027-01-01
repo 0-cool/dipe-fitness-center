@@ -6,7 +6,7 @@ import { balanceOf, holdMember, reasonFrom, undo } from "./account";
 import { checkInWith, type Entry } from "./check-ins";
 import { record } from "./log";
 import { insertPayment, type Method } from "./payments";
-import { Rule, ownerOnly, type Staff } from "./rule";
+import { Rule, SLIP, ownerOnly, type Staff } from "./rule";
 
 export type Membership = {
   id: number;
@@ -129,9 +129,6 @@ export async function sellDay(db: Database, staff: Staff, { requestId, memberId,
     return { ...sold, entry: await checkInWith(sql, staff, memberId, { force: false }, today), paidCents: payment?.amountCents ?? 0 };
   });
 }
-
-/** Minutes the desk has to take back a day it has just charged by mistake. */
-const SLIP = 15;
 
 /** Undoes a day charged a moment ago by the same person, with its payment and its entry. */
 export async function undoDay(db: Database, staff: Staff, membershipId: number, today: Day): Promise<void> {

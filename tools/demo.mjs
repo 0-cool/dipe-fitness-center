@@ -12,6 +12,10 @@ import { openLocalDatabase } from "./database.mjs";
 
 const NAMES = `Ana Pérez|Luis Gil|Rosa Núñez|Carlos Matos|Yokasta Reyes|José Ángel Peña|Laura Santos|Miguel Rosario|Paola Jiménez|Rafael Cruz|Carolina Mejía|Wilson Tavárez|Génesis Polanco|Héctor Báez|Natalia Vargas|Edwin Castillo|Marlenis Ortiz|Franklin Abreu|Daniela Guzmán|Ramón Familia|Yudelka Marte|Joel Encarnación|Patricia Lora|Starlin Féliz|Mariel Disla|Omar Contreras|Karina Almonte|Pedro Luis Sosa|Leidy Moreta|Víctor Hidalgo|Stephanie Rojas|Junior Valdez|Claudia Espinal|Ángel Montero|Dahiana Paulino|Kelvin Suero|Rosanna Beltré|Alexis Ventura|Nicole Tejada|Manuel de Jesús|Fiordaliza Cabral|Brayan Lantigua|Isabel Quezada|Randy Olivo|Gabriela Pimentel|Tomás Arias|Yamilet Frías|Darwin Corporán|Melissa Acosta|Freddy Liriano`.split("|");
 
+/** What the counter sells: drinks at one price, and clothes at whatever each piece costs. */
+const DRINKS = { Agua: 2_500, Gatorade: 7_500, Monster: 15_000, "Red Bull": 14_000, "Jugo natural": 10_000 };
+const CLOTHES = ["Licra deportiva", "Licra deportiva roja", "Top deportivo", "Camiseta DIPE", "Guantes"];
+
 /** The same people every time, so two runs look alike. */
 let seed = 20261229;
 const random = () => ((seed = (seed * 48_271) % 2_147_483_647) - 1) / 2_147_483_646;
@@ -60,6 +64,7 @@ export async function fillWithDemo(query) {
   const payments = [];
   const visits = [];
   const items = [];
+  const counter = [];
   const sell = (member, plan, start, end, when) => {
     const request = randomUUID();
     sales.push([request, member, plan.id, plan.name, plan.price, plan.unit, start, end, Number(start.slice(8)), when, desk]);
@@ -119,9 +124,23 @@ export async function fillWithDemo(query) {
       if (ahead) fund -= daily.price;
       else if (day < add(today, -9) || random() < 0.93) receive(member, request, daily.price, "cash", day, when);
       if (ahead && random() < 0.3 && fund >= 2_500) {
-        items.push([randomUUID(), member, "Agua", -2_500, day, when, desk]);
+        const request = randomUUID();
+        items.push([request, member, "Agua", -2_500, day, when, desk]);
+        counter.push([request, "Agua", 1, 2_500, null, member, day, when, desk]);
         fund -= 2_500;
       }
+    }
+  }
+
+  for (let day = add(today, -BACK); day <= today; day = add(day, 1)) {
+    if (isSunday(day)) continue;
+    for (let i = 2 + Math.floor(random() * 9); i > 0; i--) {
+      const when = moment(day, random() < 0.4 ? "am" : "pm");
+      const clothes = random() < 0.07;
+      const name = clothes ? pick(CLOTHES) : pick(["Agua", "Agua", "Agua", ...Object.keys(DRINKS)]);
+      const price = clothes ? 30_000 + 500 * Math.floor(random() * 90) : DRINKS[name];
+      const quantity = !clothes && random() < 0.15 ? 2 : 1;
+      if (Date.parse(when) <= Date.now()) counter.push([randomUUID(), name, quantity, price, pick(["cash", "cash", "cash", "transfer", "card"]), null, day, when, random() < 0.7 ? desk : owner]);
     }
   }
 
@@ -141,6 +160,17 @@ export async function fillWithDemo(query) {
     ["uuid", "int", "int", "text", "date", "timestamptz", "int"], payments,
   );
   await save("insert into adjustments (request_id, member_id, concept, amount_cents, day, at, by_staff) select * from $rows as r (a, b, c, d, e, f, g) order by f", ["uuid", "int", "text", "int", "date", "timestamptz", "int"], items);
+  await save("insert into products (name, price_cents) select * from $rows as r (a, b)", ["text", "int"], Object.entries(DRINKS));
+  await save(
+    `with rows as (select * from $rows as r (request, name, quantity, price, method, member, day, at, staff)),
+      sold as (
+        insert into sales (request_id, concept, total_cents, method, member_id, day, sold_at, sold_by)
+        select request, name || case when quantity > 1 then ' x' || quantity else '' end, quantity * price, method, member, day, at, staff from rows order by at
+        returning id, request_id)
+     insert into sale_items (sale_id, product_id, name, quantity, price_cents)
+     select s.id, p.id, r.name, r.quantity, r.price from rows r join sold s on s.request_id = r.request left join products p on p.name = r.name order by s.id`,
+    ["uuid", "text", "int", "int", "text", "int", "date", "timestamptz", "int"], counter,
+  );
   await save("insert into check_ins (member_id, day, at, by_staff, state) select * from $rows as r (a, b, c, d, e) order by c", ["int", "date", "timestamptz", "int", "text"], visits);
   await query("commit");
   return { username: "demo", password };

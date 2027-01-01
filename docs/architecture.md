@@ -71,11 +71,22 @@ de nuevo a los cinco minutos.
 - **El botón de cobrar el día solo cobra el día.** Usa el fondo primero y pide lo
   que falte. Una deuda vieja se muestra, pero se cobra aparte, en la ficha.
 - **El dinero son centavos enteros.** Nunca decimales.
-- **Los pagos no se editan ni se borran, solo se anulan.** Lo garantiza la propia
-  base de datos, no solo la pantalla.
-- **Lo vendido se queda como se vendió.** Cambiar un plan no toca lo anterior.
+- **Los pagos y las ventas no se editan ni se borran, solo se anulan.** Lo garantiza
+  la propia base de datos, no solo la pantalla.
+- **Lo vendido se queda como se vendió.** Cambiar un plan o un producto no toca lo
+  anterior.
+- **Una venta se paga en el momento o va a la cuenta de un cliente, nunca las dos.**
+  Pagada, entra en la caja. A cuenta, se anota en `sales` y en `adjustments` con el
+  mismo `request_id`, y anular una anula la otra. La caja solo cuenta dinero que
+  entró.
+- **No hay inventario.** Una venta dice qué salió, no cuánto queda.
+- **Se cobra el precio que se vio.** Si un producto cambia de precio con la venta
+  abierta, se avisa y se muestra el nuevo total antes de guardar nada.
 - **Pulsar dos veces cobra una.** Cada cobro lleva un número único que se genera al
-  abrir la página.
+  abrir la página, o al cambiar lo que hay en la venta.
+- **Si se cae la conexión, la pantalla se queda como estaba.** Todo lo que llama al
+  servidor desde el navegador pasa por `admin/attempt.ts`, que lo convierte en un
+  mensaje. Sin él, React cambia la página por la de error y se pierde lo escrito.
 
 ### El Excel del gimnasio
 
@@ -125,11 +136,16 @@ recorra esa lista.
 | `memberships` | Lo vendido, mensualidades y días: plan, precio y fechas tal como eran |
 | `payments` | Dinero recibido: monto, forma de pago, quién cobró, y si se anuló, quién y por qué |
 | `adjustments` | Lo que mueve la cuenta sin que entre dinero: consumos y saldos del Excel |
+| `products` | Lo que se vende a un solo precio: nombre y precio |
+| `sales`, `sale_items` | Cada venta, cómo se pagó o a la cuenta de quién fue, y lo que llevaba |
 | `check_ins` | Cada entrada y cómo estaba el cliente al entrar. Las del Excel no traen hora |
 | `imports` | Los archivos importados, para poder deshacerlos |
 | `messages` | Los avisos preparados |
 | `staff`, `sessions`, `login_attempts` | Cuentas, sesiones e intentos |
 | `settings`, `activity` | Mensajes editados y registro de cambios delicados |
+
+La vista `takings` junta los pagos y las ventas cobradas. De ella salen la caja, los
+ingresos por mes y lo cobrado hoy.
 
 Para cambiar una tabla se añade un archivo nuevo en `netlify/database/migrations`,
 con la fecha delante. Los que ya se aplicaron no se tocan: la orden que los aplica

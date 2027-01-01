@@ -7,6 +7,7 @@ import { addMember, type MemberInput } from "@/server/gym/members";
 import { sell, type Sale } from "@/server/gym/memberships";
 import { savePlan } from "@/server/gym/plans";
 import type { Role, Staff } from "@/server/gym/rule";
+import { sellItems, type Line, type Ticket } from "@/server/gym/sales";
 
 export const TODAY: Day = "2026-12-29";
 
@@ -18,7 +19,7 @@ let shared: Promise<Database> | undefined;
 export async function emptyDatabase(): Promise<Database> {
   const db = await (shared ??= server ? connect(server) : openLocal());
   await db.sql`
-    truncate staff, sessions, login_attempts, plans, imports, members, memberships, payments, adjustments, check_ins, messages, settings, activity
+    truncate staff, sessions, login_attempts, plans, imports, members, memberships, payments, adjustments, check_ins, messages, settings, activity, products, sales, sale_items
     restart identity cascade`;
   return db;
 }
@@ -55,6 +56,15 @@ export const sale = (memberId: number, planId: number, more: Partial<Sale> = {})
   payment: null,
   ...more,
 });
+
+/** Something written down at the counter, with its price. */
+export const written = (name: string, priceCents: number, quantity = 1): Line => ({ name, priceCents, quantity });
+
+export const ticket = (lines: Line[], to: Ticket["to"] = "cash"): Ticket => ({ requestId: randomUUID(), lines, to });
+
+/** Something a client takes on their account, and what is left in it. */
+export const takeOnAccount = async (db: Database, staff: Staff, memberId: number, name: string, cents: number, day = TODAY) =>
+  (await sellItems(db, staff, ticket([written(name, cents)], { memberId }), day)).member!.balance;
 
 /** What someone hands over in cash: an amount, or exactly what is missing. */
 export const cash = (amountCents: number | "exact") => ({ amountCents, method: "cash" as const, reference: null });

@@ -3,9 +3,8 @@
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { UNITS, type Unit } from "@/lib/membership";
-import { pesos } from "@/lib/money";
 import { answer, enter, type Reply } from "@/server/auth/session";
-import { receive, take, undoMovement } from "@/server/gym/account";
+import { receive, undoMovement } from "@/server/gym/account";
 import { moveEnd, sell } from "@/server/gym/memberships";
 import { METHODS, type Method } from "@/server/gym/payments";
 import { savePlan, setPlanActive } from "@/server/gym/plans";
@@ -67,19 +66,6 @@ export async function receiveMoney(_: Reply, form: FormData): Promise<Reply> {
       today,
     );
     redirect(`/admin/clientes/${memberId}?recibo=${paymentId}`);
-  });
-}
-
-/** Something taken on a client's account. */
-export async function takeItem(_: Reply, form: FormData): Promise<Reply> {
-  return answer(async () => {
-    const { db, staff, today } = await enter();
-    const f = read(form);
-    const concept = f.line("concept", 60);
-    const amountCents = f.cents("amount");
-    const balance = await take(db, staff, { requestId: f.uuid("requestId"), memberId: f.id("memberId"), concept, amountCents }, today);
-    refresh();
-    return { ok: `Anotado: ${concept}, ${pesos(amountCents)}. ${balance < 0 ? `Debe ${pesos(-balance)}.` : `Quedan ${pesos(balance)} en su fondo.`}` };
   });
 }
 

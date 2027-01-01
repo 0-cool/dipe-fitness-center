@@ -2,13 +2,14 @@
 
 import { useRef, useState, useTransition } from "react";
 import { chargeDay, markEntry, type Outcome } from "./actions/desk";
+import { attempt, type Failed } from "./attempt";
 
 /** Marks an entry from the client's own page, charging the day when that is what they need. */
 export function EntryButton({ id, main = false }: { id: number; /** Whether it is what the page is mostly opened for. */ main?: boolean }) {
-  const [outcome, setOutcome] = useState<Outcome | { error: string } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | Failed | null>(null);
   const [busy, start] = useTransition();
   const request = useRef("");
-  const run = (work: () => Promise<Outcome | { error: string }>) => start(async () => setOutcome(await work()));
+  const run = (work: () => Promise<Outcome | Failed>) => start(async () => setOutcome(await attempt(work)));
   const mark = (force: boolean) => {
     if (!force) request.current = crypto.randomUUID();
     run(() => markEntry(id, force));

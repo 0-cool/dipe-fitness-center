@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates";
-import { balanceOf, movementsOf, receive, take, undoMovement, usualConcepts } from "@/server/gym/account";
+import { balanceOf, movementsOf, receive, undoMovement } from "@/server/gym/account";
 import { visitsOn } from "@/server/gym/check-ins";
 import { recentActivity } from "@/server/gym/log";
 import { getMember } from "@/server/gym/members";
@@ -9,7 +9,7 @@ import { sell, sellDay, undoDay } from "@/server/gym/memberships";
 import { dueMembers } from "@/server/gym/messages";
 import { paymentsBetween, totals } from "@/server/gym/payments";
 import { setPlanActive } from "@/server/gym/plans";
-import { cash, enroll, openGym, sale, sellOn, TODAY } from "./support/gym";
+import { cash, enroll, openGym, sale, sellOn, takeOnAccount, TODAY } from "./support/gym";
 
 let gym: Awaited<ReturnType<typeof openGym>>;
 let ana: number;
@@ -20,7 +20,6 @@ beforeEach(async () => {
 
 const day = (memberId: number, owe = false) => ({ requestId: randomUUID(), memberId, owe });
 const money = (amountCents: number) => ({ requestId: randomUUID(), memberId: ana, amountCents, method: "cash" as const, reference: null });
-const item = (concept: string, amountCents: number) => ({ requestId: randomUUID(), memberId: ana, concept, amountCents });
 const standing = async (today = TODAY) => (await getMember(gym.db.sql, ana, today))!.standing.state;
 /** How much the client has in their account. */
 const left = () => balanceOf(gym.db.sql, ana);
@@ -30,7 +29,7 @@ describe("a client's account", () => {
     const { db, desk } = gym;
     await receive(db, desk, money(50_000), TODAY);
     expect((await sellDay(db, desk, day(ana), TODAY)).paidCents).toBe(0);
-    expect(await take(db, desk, item("Agua", 2_500), TODAY)).toBe(37_500);
+    expect(await takeOnAccount(db, desk, ana, "Agua", 2_500)).toBe(37_500);
     await sellDay(db, desk, day(ana), addDays(TODAY, 1));
     expect(await left()).toBe(27_500);
     // Only what was handed over reaches the till.
@@ -68,21 +67,7 @@ describe("a client's account", () => {
     const deposit = money(50_000);
     const both = await Promise.all([receive(db, desk, deposit, TODAY), receive(db, desk, deposit, TODAY)]);
     expect(both[0]).toEqual(both[1]);
-    const water = item("Agua", 2_500);
-    await Promise.all([take(db, desk, water, TODAY), take(db, desk, water, TODAY)]);
-    expect(await left()).toBe(47_500);
-  });
-
-  it("suggests what people usually take, at its last price", async () => {
-    const { db, desk, owner } = gym;
-    await take(db, desk, item("Agua", 2_000), TODAY);
-    await take(db, desk, item("Proteína", 15_000), TODAY);
-    await take(db, desk, item("agua", 2_500), TODAY);
-    await take(db, desk, item("Error", 1), TODAY);
-    const [{ id }] = await movementsOf(db.sql, ana);
-    await undoMovement(db, owner, { kind: "adjustment", id }, false, "Se tecleó mal");
-    expect(await usualConcepts(db.sql)).toEqual([{ concept: "Agua", cents: 2_500 }, { concept: "Proteína", cents: 15_000 }]);
-    await expect(take(db, desk, item(" ", 100), TODAY)).rejects.toThrow("Escribe qué se llevó");
+    expect(await left()).toBe(50_000);
   });
 });
 
@@ -169,7 +154,7 @@ describe("undoing", () => {
   it("takes back money or an item on its own, and the balance follows", async () => {
     const { db, desk, owner } = gym;
     const { paymentId } = await receive(db, desk, money(50_000), TODAY);
-    await take(db, desk, item("Agua", 2_500), TODAY);
+    await takeOnAccount(db, desk, ana, "Agua", 2_500);
     const [{ id }] = await movementsOf(db.sql, ana);
     await undoMovement(db, owner, { kind: "adjustment", id }, false, "No se la llevó");
     expect(await left()).toBe(50_000);

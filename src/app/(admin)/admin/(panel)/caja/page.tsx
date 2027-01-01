@@ -1,24 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { CSSProperties } from "react";
-import { addDays, addMonths, isDay, longDay, monthOf, shortDay, timeOf, type Day } from "@/lib/dates";
+import { Bars, weekday } from "@/admin/Bars";
+import { periodFrom, type PeriodQuery } from "@/admin/period";
+import { addDays, longDay, monthOf, shortDay, timeOf, type Day } from "@/lib/dates";
 import { pesos } from "@/lib/money";
+import { capital } from "@/lib/names";
 import { enter } from "@/server/auth/session";
-import { daysOf, METHODS, monthlyTotals, parts, paymentsBetween, totals, type Method, type Part, type Payment } from "@/server/gym/payments";
+import { ARTICLES, daysOf, METHODS, monthlyTotals, parts, paymentsBetween, totals, type Method, type Part, type Payment } from "@/server/gym/payments";
 
 export const metadata: Metadata = { title: "Caja" };
 
-type Query = { dia?: string; mes?: string };
-
-export default async function Till({ searchParams }: { searchParams: Promise<Query> }) {
-  const { sql, staff, today } = await enter();
-  const query = await searchParams;
-  // The desk sees the day it is working. The past, and the months, are the owner's.
-  const owner = staff.role === "owner";
-  const month = owner && isDay(`${query.mes}-01`) ? `${query.mes}-01` : null;
-  const day = owner && isDay(query.dia) && query.dia <= today ? query.dia : today;
-  const from = month ?? day;
-  const to = month ? addDays(addMonths(month, 1), -1) : day;
+export default async function Till({ searchParams }: { searchParams: Promise<PeriodQuery> }) {
+  const desk = await enter();
+  const { sql, today } = desk;
+  const { owner, month, day, from, to } = periodFrom(await searchParams, desk);
 
   const [payments, months] = await Promise.all([paymentsBetween(sql, from, to), owner ? monthlyTotals(sql, today) : []]);
   const sums = totals(payments);
@@ -73,7 +68,7 @@ export default async function Till({ searchParams }: { searchParams: Promise<Que
       <div className="two" style={{ marginTop: 34 }}>
         {month ? <Days payments={payments} /> : <Payments payments={payments} today={day === today} />}
         <div>
-          <Split title="Por concepto" parts={parts(payments, "concept")} />
+          <Split title="Por concepto" parts={parts(payments, "concept")} articles={`/admin/ventas${month ? `?mes=${month.slice(0, 7)}` : day < today ? `?dia=${day}` : ""}`} />
           <Split title="Quién cobró" parts={parts(payments, "receivedBy")} />
           {owner && <Months months={months} chosen={month} />}
         </div>
@@ -102,14 +97,18 @@ function Payments({ payments, today }: { payments: Payment[]; today: boolean }) 
       ) : (
         <ul className="rows">
           {payments.map((p) => (
-            <li key={p.id}>
+            <li key={`${p.kind}${p.id}`}>
               <div className={`row${p.voided ? " gone" : ""}`}>
                 <span>
-                  <Link className="name" href={`/admin/clientes/${p.memberId}`}>
-                    {p.member}
-                  </Link>
+                  {p.memberId === null ? (
+                    <span className="name">{p.concept}</span>
+                  ) : (
+                    <Link className="name" href={`/admin/clientes/${p.memberId}`}>
+                      {p.member}
+                    </Link>
+                  )}
                   <span className="detail number">
-                    {timeOf(p.paidAt)} {p.concept}, {METHODS[p.method].toLowerCase()}. Cobró {p.receivedBy}.{p.voided && ` Anulado: ${p.voided.reason}`}
+                    {timeOf(p.paidAt)} {p.memberId === null ? "Venta" : p.concept}, {METHODS[p.method].toLowerCase()}. Cobró {p.receivedBy}.{p.voided && ` Anulado: ${p.voided.reason}`}
                   </span>
                 </span>
                 <span className="amount">{pesos(p.amountCents)}</span>
@@ -153,24 +152,8 @@ function Months({ months, chosen }: { months: { month: Day; cents: number }[]; c
   );
 }
 
-type Bar = { key: string; href: string; name: string; cents: number; chosen?: boolean };
-
-function Bars({ bars }: { bars: Bar[] }) {
-  const most = Math.max(1, ...bars.map((bar) => bar.cents));
-  return (
-    <div className="bars money">
-      {bars.map(({ key, href, name, cents, chosen }) => (
-        <Link key={key} href={href} prefetch={false} aria-current={chosen ? "true" : undefined}>
-          <span>{name}</span>
-          <span>{cents > 0 && <i style={{ "--share": cents / most } as CSSProperties} />}</span>
-          <span>{pesos(cents)}</span>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-function Split({ title, parts }: { title: string; parts: Part[] }) {
+/** `articles` is where to see what the counter sold, one by one. */
+function Split({ title, parts, articles }: { title: string; parts: Part[]; articles?: string }) {
   if (!parts.length) return null;
   return (
     <section>
@@ -180,7 +163,13 @@ function Split({ title, parts }: { title: string; parts: Part[] }) {
           <li key={name}>
             <div className="row">
               <span>
-                <span className="name">{name}</span>
+                {articles && name === ARTICLES ? (
+                  <Link className="name" href={articles} prefetch={false}>
+                    {name}
+                  </Link>
+                ) : (
+                  <span className="name">{name}</span>
+                )}
                 <span className="detail number">{count === 1 ? "1 pago" : `${count.toLocaleString("en-US")} pagos`}</span>
               </span>
               <span className="amount">{pesos(cents)}</span>
@@ -192,8 +181,5 @@ function Split({ title, parts }: { title: string; parts: Part[] }) {
   );
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** "dic 2026" */
 const shortMonth = (day: Day) => shortDay(day).split(" ").slice(1).join(" ");
-/** "mar 29" */
-const weekday = (day: Day) => `${longDay(day).slice(0, 3)} ${Number(day.slice(8))}`;

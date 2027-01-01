@@ -2,6 +2,7 @@
 
 import { createContext, startTransition, use, useActionState, useEffect, useId, useRef, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import type { Reply } from "@/server/auth/session";
+import { attempt } from "./attempt";
 
 export type Action = (previous: Reply, form: FormData) => Promise<Reply>;
 
@@ -13,7 +14,7 @@ const State = createContext<{ reply: Reply; pending: boolean }>({ reply: null, p
  * thing after another; `once` leaves only what was said, when there is no more to do.
  */
 export function Form({ action, className = "form", clear = false, once = false, children }: { action: Action; className?: string; clear?: boolean; once?: boolean; children: ReactNode }) {
-  const [reply, send, pending] = useActionState(action, null);
+  const [reply, send, pending] = useActionState<Reply, FormData>((previous, form) => attempt(() => action(previous, form)), null);
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -56,7 +57,7 @@ export function Submit({ children, busy = "Guardando…", className = "btn", mor
             {error}
           </p>
         )}
-        {!pending && reply && "ok" in reply && (
+        {!pending && reply && "ok" in reply && reply.ok && (
           <p className="done" style={{ marginBottom: 14 }}>
             {reply.ok}
           </p>

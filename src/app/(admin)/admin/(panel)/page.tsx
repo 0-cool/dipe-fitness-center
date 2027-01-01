@@ -6,6 +6,7 @@ import { VisitRow } from "@/admin/VisitRow";
 import { longDay } from "@/lib/dates";
 import { SOON } from "@/lib/membership";
 import { pesos } from "@/lib/money";
+import { capital } from "@/lib/names";
 import { enter } from "@/server/auth/session";
 import { visitsOn } from "@/server/gym/check-ins";
 import { dueMembers, templates } from "@/server/gym/messages";
@@ -110,8 +111,6 @@ export default async function FrontDesk() {
     </>
   );
 }
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What to do in an empty gym. Prices come first, because everything charged afterwards depends on them. */
 function FirstSteps({ owner, plans }: { owner: boolean; plans: Plan[] }) {

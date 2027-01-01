@@ -16,6 +16,9 @@ export class Rule extends Error {
 export type Role = "owner" | "desk";
 export type Staff = { id: number; name: string; username: string; role: Role };
 
+/** Minutes the desk has to take back what it has just charged by mistake. */
+export const SLIP = 15;
+
 export function ownerOnly(staff: Staff) {
   if (staff.role !== "owner") throw new Rule("Solo el dueño puede hacer esto.");
 }

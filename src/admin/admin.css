@@ -160,15 +160,6 @@
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
-/* Netlify's own badge sits on the corner of free sites. */
-html:has(#nl-badge-frame) .tabs {
-  padding-bottom: calc(62px + env(safe-area-inset-bottom));
-}
-
-html:has(#nl-badge-frame) .panel .page {
-  padding-bottom: calc(158px + env(safe-area-inset-bottom));
-}
-
 @media (min-width: 900px) {
   .panel {
     display: grid;
@@ -236,10 +227,6 @@ html:has(#nl-badge-frame) .panel .page {
 
   .panel .page {
     padding-bottom: 88px;
-  }
-
-  html:has(#nl-badge-frame) .tabs {
-    padding-bottom: 0;
   }
 }
 
@@ -1019,30 +1006,30 @@ section + section,
   color: var(--black);
 }
 
-.outcome .btn {
+:is(.outcome, .ticket) .btn {
   color: var(--white);
 }
 
-.outcome .btn::before,
-.outcome .btn:hover::before {
+:is(.outcome, .ticket) .btn::before,
+:is(.outcome, .ticket) .btn:hover::before {
   background: var(--black);
 }
 
-.outcome .btn.plain {
+:is(.outcome, .ticket) .btn.plain {
   border-color: var(--black);
   color: var(--black);
 }
 
-.outcome .btn.plain:hover {
+:is(.outcome, .ticket) .btn.plain:hover {
   background: rgb(0 0 0 / 10%);
 }
 
-.outcome .btn.text {
+:is(.outcome, .ticket) .btn.text {
   color: var(--black);
   text-decoration-color: currentColor;
 }
 
-.outcome :focus-visible {
+:is(.outcome, .ticket) :focus-visible {
   outline-color: var(--black);
 }
 
@@ -1055,7 +1042,7 @@ section + section,
   border-top: 1px solid rgb(0 0 0 / 35%);
 }
 
-.outcome :is(.wrong, .done) {
+:is(.outcome, .ticket) :is(.wrong, .done) {
   color: var(--black);
   font-weight: 700;
 }
@@ -1194,6 +1181,293 @@ section + section,
 
 .notice :focus-visible {
   outline-color: var(--black);
+}
+
+/* ---------- The counter ---------- */
+
+.counter,
+.stand {
+  display: grid;
+  gap: 34px;
+}
+
+.stand .form {
+  gap: 16px;
+  max-width: none;
+  margin-top: 16px;
+}
+
+.stand .pair {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+/* What is for sale on one side; on the other, what is being sold and what has been sold today. */
+.shop > div:last-child {
+  margin-top: 44px;
+}
+
+@media (min-width: 900px) {
+  .shop {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 clamp(32px, 4vw, 56px);
+    align-items: start;
+  }
+
+  .shop > .counter {
+    display: contents;
+  }
+
+  .shop .stand {
+    grid-row: 1 / -1;
+  }
+
+  .shop > div:last-child {
+    grid-column: 2;
+    margin-top: 0;
+  }
+}
+
+.goods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr));
+  gap: 8px;
+}
+
+.goods button {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 74px;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  background: none;
+  color: var(--white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation; /* two quick touches are two bottles, not a zoom */
+}
+
+.goods button:hover {
+  border-color: var(--white);
+}
+
+.goods button:active {
+  background: var(--brand-black);
+}
+
+.goods strong {
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.goods span {
+  color: var(--gray-1);
+}
+
+/* What is already on the ticket. */
+.goods button:has(b) {
+  border-color: var(--white);
+  padding-right: 48px;
+}
+
+.goods b {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 30px;
+  padding: 0 6px;
+  background: var(--white);
+  color: var(--black);
+  font-weight: 700;
+}
+
+/* Stays in sight while things are added, with its black edge to tell it from what passes behind. */
+.ticket {
+  position: sticky;
+  z-index: 3;
+  bottom: calc(66px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px clamp(16px, 3vw, 24px) 20px;
+  background: var(--white);
+  box-shadow: 0 0 0 10px var(--black);
+  color: var(--black);
+}
+
+.ticket:not([data-open]) {
+  display: none;
+}
+
+.ticket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.ticket-head strong {
+  margin-left: auto;
+  font-size: 1.75rem;
+  font-weight: 760;
+  font-stretch: 112%;
+  line-height: 1;
+}
+
+/* Two lines and the edge of a third on a small phone, so there is always something left to touch above. */
+.ticket > ul {
+  max-height: max(126px, calc(100dvh - 620px));
+  overflow-y: auto;
+  border-top: 1px solid rgb(0 0 0 / 25%);
+  overscroll-behavior: contain;
+}
+
+.ticket > ul > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 54px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgb(0 0 0 / 25%);
+  line-height: 1.25;
+}
+
+.ticket li > span:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+
+.count {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+
+.count b {
+  min-width: 2.6ch;
+  text-align: center;
+}
+
+.count button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--black);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.count button:hover {
+  background: rgb(0 0 0 / 10%);
+}
+
+.count button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ticket p {
+  text-wrap: pretty;
+}
+
+.ticket p:focus {
+  outline: none;
+}
+
+.ticket > .btn {
+  justify-self: start;
+}
+
+/* Cash takes the whole width: it is how most of it is paid. */
+.ticket .pay {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ticket .pay .btn:first-child {
+  grid-column: 1 / -1;
+}
+
+.picker {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(0 0 0 / 25%);
+}
+
+.picker button {
+  display: grid;
+  grid-template-columns: 4.4ch minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 1px solid rgb(0 0 0 / 25%);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker button:hover {
+  background: rgb(0 0 0 / 8%);
+}
+
+/* The keyboard of a phone would leave no room for the names. */
+.ticket[data-asking] {
+  position: static;
+}
+
+@media (max-width: 899px) {
+  .ticket {
+    gap: 12px;
+    padding-block: 16px 10px;
+  }
+
+  /* Whatever the keyboard reaches stays above the ticket. */
+  .stand :is(button, input) {
+    scroll-margin-bottom: 380px;
+  }
+}
+
+/* A phone on its side has no room for both. */
+@media (max-width: 899px) and (max-height: 559px) {
+  .ticket {
+    position: static;
+  }
+}
+
+@media (min-width: 900px) {
+  .ticket {
+    bottom: 20px;
+  }
+
+  .shop .ticket {
+    top: 24px;
+    bottom: auto;
+    margin-bottom: 34px;
+  }
+
+  .shop .ticket > ul {
+    max-height: max(126px, calc(100dvh - 340px));
+  }
 }
 
 /* ---------- Money ---------- */

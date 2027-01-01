@@ -7,6 +7,7 @@ import { showPhone } from "@/lib/phone";
 import type { Plan } from "@/server/gym/plans";
 import type { Remark } from "@/server/gym/sheet";
 import { importMembers, type ImportReply, type Preview } from "./actions/import";
+import { attempt } from "./attempt";
 
 /** What the server takes in one go. The gym's own list weighs a tenth of this. */
 const HEAVIEST = 4_000_000;
@@ -16,7 +17,7 @@ const people = (n: number) => (n === 1 ? "1 cliente" : `${count(n)} clientes`);
 
 /** Brings in the list the gym already keeps: choose the file, look it over, and only then save. */
 export function ImportForm({ plans, usual }: { plans: Pick<Plan, "id" | "name">[]; usual: number | null }) {
-  const [reply, send, pending] = useActionState<ImportReply, FormData>(importMembers, null);
+  const [reply, send, pending] = useActionState<ImportReply, FormData>((previous, form) => attempt(() => importMembers(previous, form)), null);
   const [file, setFile] = useState<File | null>(null);
   const [list, setList] = useState("");
   const [trouble, setTrouble] = useState<string | null>(null);

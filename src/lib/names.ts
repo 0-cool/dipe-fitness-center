@@ -9,6 +9,9 @@ export const plain = (text: string) =>
 
 export const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
 
+/** "martes" → "Martes" */
+export const capital = (text: string) => text.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+
 const SMALL = new Set(["de", "del", "la", "las", "los", "y", "e", "da", "dos"]);
 
 /** "ANA DE LA CRUZ" → "Ana de la Cruz". Names already written with small letters are left alone. */
